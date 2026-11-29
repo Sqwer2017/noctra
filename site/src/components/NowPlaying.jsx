@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useI18n } from '../lib/i18n'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import Icon from './Icon'
 
@@ -12,6 +13,7 @@ const bars = [38, 72, 52, 86, 46]
 
 export default function NowPlaying() {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const { t } = useI18n()
   const [index, setIndex] = useState(0)
 
   useEffect(() => {
@@ -25,12 +27,12 @@ export default function NowPlaying() {
   const track = tracks[index]
 
   return (
-    <div className="now-dock" aria-label="Демо-плеер Noctra">
+    <div className="now-dock" aria-label={t.nowPlaying.aria}>
       <span className="now-cover" data-tone={track.tone} aria-hidden="true">
         <Icon name="moon" size={17} />
       </span>
       <span className="now-copy">
-        <span className="now-label">Сейчас в Noctra</span>
+        <span className="now-label">{t.nowPlaying.label}</span>
         <span className="now-track" key={`${track.title}-title`}>
           {track.title}
         </span>

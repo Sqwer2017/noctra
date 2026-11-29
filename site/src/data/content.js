@@ -40,7 +40,9 @@ export const ISSUES_URL = 'https://github.com/Sqwer2017/noctra/issues'
 export const ANDROID_RELEASES_URL = 'https://github.com/Sqwer2017/noctra-android/releases'
 export const ANDROID_APK_URL =
   'https://github.com/Sqwer2017/noctra-android/releases/download/android-latest/Noctra-debug.apk'
-export const SOURCE_URL = 'https://github.com/Sqwer2017/noctra/blob/main/README.ru.md#-сборка-из-исходников'
+export const SOURCE_URL_RU = 'https://github.com/Sqwer2017/noctra/blob/main/README.ru.md#-сборка-из-исходников'
+export const SOURCE_URL_EN = 'https://github.com/Sqwer2017/noctra/blob/main/README.md'
+export const SOURCE_URL = SOURCE_URL_RU
 export const LICENSE_URL = 'https://github.com/Sqwer2017/noctra/blob/main/LICENSE'
 export const PRIVACY_URL = 'https://github.com/Sqwer2017/noctra/blob/main/PRIVACY.md'
 export const NOTICE_URL = 'https://github.com/Sqwer2017/noctra/blob/main/NOTICE'

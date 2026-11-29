@@ -1,18 +1,23 @@
 import { SOCIALS } from '../data/content'
+import { useI18n } from '../lib/i18n'
 import Icon from './Icon'
 
 export default function Community() {
+  const { t } = useI18n()
+
   return (
     <section className="section community" id="community">
       <div className="container">
         <div className="section-head section-head--split" data-reveal>
           <div>
-            <span className="eyebrow">Noctra в сети</span>
+            <span className="eyebrow">{t.community.eyebrow}</span>
             <h2>
-              Следи за <em>Noctra</em>.
+              {t.community.headingBefore}
+              <em>{t.community.headingEm}</em>
+              {t.community.headingAfter}
             </h2>
           </div>
-          <p>Новости, беты и всё, что не влезло на сайт. Без спама.</p>
+          <p>{t.community.lead}</p>
         </div>
 
         <div className="community-grid">
@@ -34,14 +39,14 @@ export default function Community() {
               </span>
               <span className="social-name">{social.name}</span>
               <span className="social-handle">{social.handle}</span>
-              <span className="social-desc">{social.description}</span>
+              <span className="social-desc">{t.community.socials[social.id] ?? social.description}</span>
             </a>
           ))}
         </div>
 
         <p className="community-note" data-reveal>
           <Icon name="shield" size={14} />
-          Открытый код. Живые беты. Ни одного спама.
+          {t.community.note}
         </p>
       </div>
     </section>

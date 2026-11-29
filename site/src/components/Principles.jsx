@@ -1,4 +1,4 @@
-import { principles } from '../data/content'
+import { useI18n } from '../lib/i18n'
 import { useAnimatedNumber } from '../lib/useAnimatedNumber'
 import { useInView } from '../lib/useInView'
 
@@ -24,25 +24,25 @@ function Stat({ stat, index }) {
 }
 
 export default function Principles() {
+  const { t } = useI18n()
+
   return (
     <section className="section principles" id="principles">
       <div className="container">
         <div className="principles-head" data-reveal>
-          <span className="eyebrow">Принципы</span>
+          <span className="eyebrow">{t.principles.eyebrow}</span>
           <h2>
-            Меньше шума.
+            {t.principles.line1}
             <br />
-            <em>Больше</em> музыки.
+            <em>{t.principles.line2Em}</em>
+            {t.principles.line2After}
           </h2>
-          <p>
-            Noctra не борется за твоё внимание. Он просто играет музыку — и оставляет тебя наедине
-            с тем, что ты слушаешь.
-          </p>
+          <p>{t.principles.lead}</p>
         </div>
 
         <div className="principles-stats">
-          {principles.map((stat, index) => (
-            <Stat key={stat.label} stat={stat} index={index} />
+          {t.principles.items.map((stat, index) => (
+            <Stat key={`${index}-${stat.label}`} stat={stat} index={index} />
           ))}
         </div>
       </div>

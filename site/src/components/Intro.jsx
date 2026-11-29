@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import logo from '../assets/media/noctra-logo.png'
 import { platforms } from '../data/content'
+import { useI18n } from '../lib/i18n'
 import { useBodyLock } from '../lib/useBodyLock'
 import { useDialogFocus } from '../lib/useDialogFocus'
 
 export default function Intro({ onDone }) {
   const [leaving, setLeaving] = useState(false)
+  const { t } = useI18n()
   const panelRef = useRef(null)
   const skipRef = useRef(null)
 
@@ -26,7 +28,7 @@ export default function Intro({ onDone }) {
       className={`intro ${leaving ? 'is-leaving' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label="Заставка Noctra"
+      aria-label={t.intro.aria}
       ref={panelRef}
     >
       <div className="intro-wash intro-wash--one" aria-hidden="true" />
@@ -34,7 +36,7 @@ export default function Intro({ onDone }) {
       <div className="intro-grain" aria-hidden="true" />
 
       <button className="intro-skip" type="button" onClick={onDone} ref={skipRef}>
-        Пропустить
+        {t.intro.skip}
         <span>Esc</span>
       </button>
 
@@ -62,13 +64,13 @@ export default function Intro({ onDone }) {
             <img src={logo} alt="" />
           </span>
           <span className="intro-word">Noctra</span>
-          <span className="intro-tagline">музыка, которая остаётся твоей</span>
+          <span className="intro-tagline">{t.intro.tagline}</span>
         </div>
       </div>
 
       <div className="intro-foot">
-        <span>Открытый код · MIT</span>
-        <span>Собираем твою музыку в одном окне</span>
+        <span>{t.intro.footLeft}</span>
+        <span>{t.intro.footRight}</span>
       </div>
     </div>
   )

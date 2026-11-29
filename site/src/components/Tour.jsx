@@ -1,11 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { tourSteps } from '../data/content'
+import { useI18n } from '../lib/i18n'
 import { useDialogFocus } from '../lib/useDialogFocus'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import Icon from './Icon'
 
 export default function Tour({ open, mode = 'brief', onClose }) {
-  const steps = useMemo(() => (mode === 'detailed' ? tourSteps : [tourSteps[0], tourSteps[3]]), [mode])
+  const { t } = useI18n()
+  const localizedSteps = useMemo(
+    () =>
+      tourSteps.map((step) => {
+        const copy = t.tour.steps.find((item) => item.id === step.id) ?? step
+        return { ...step, ...copy }
+      }),
+    [t],
+  )
+  const steps = useMemo(
+    () => (mode === 'detailed' ? localizedSteps : [localizedSteps[0], localizedSteps[3]]),
+    [mode, localizedSteps],
+  )
   const [index, setIndex] = useState(0)
   const [rect, setRect] = useState(null)
   const [cardHeight, setCardHeight] = useState(196)
@@ -98,7 +111,7 @@ export default function Tour({ open, mode = 'brief', onClose }) {
   const tooltip = getTooltipPosition(rect, cardHeight, viewportWidth, viewportHeight, mobile)
 
   return (
-    <div className="tour" role="dialog" aria-modal="true" aria-label="Тур по сайту" ref={panelRef}>
+    <div className="tour" role="dialog" aria-modal="true" aria-label={t.tour.aria} ref={panelRef}>
       {rect ? (
         <>
           <Shade style={{ left: 0, top: 0, width: '100%', height: Math.max(0, rect.top) }} />
@@ -144,9 +157,9 @@ export default function Tour({ open, mode = 'brief', onClose }) {
           >
             <div className="tour-card-top">
               <span className="tour-kicker">
-                Тур · 0{safeIndex + 1} / 0{steps.length}
+                {t.tour.kicker} · 0{safeIndex + 1} / 0{steps.length}
               </span>
-              <button className="icon-btn icon-btn--small" type="button" onClick={onClose} aria-label="Закрыть тур">
+              <button className="icon-btn icon-btn--small" type="button" onClick={onClose} aria-label={t.tour.closeAria}>
                 <Icon name="close" size={16} />
               </button>
             </div>
@@ -154,10 +167,10 @@ export default function Tour({ open, mode = 'brief', onClose }) {
             <p>{current.text}</p>
             <div className="tour-actions">
               <button className="tour-skip" type="button" onClick={onClose}>
-                Пропустить
+                {t.tour.skip}
               </button>
               <button className="btn btn-primary btn-sm" type="button" onClick={finish} ref={actionRef}>
-                {safeIndex === steps.length - 1 ? 'Готово' : 'Дальше'}
+                {safeIndex === steps.length - 1 ? t.tour.done : t.tour.next}
                 <Icon name="arrowRight" size={15} />
               </button>
             </div>

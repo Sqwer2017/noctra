@@ -1,10 +1,10 @@
-import { tickerPhrases } from '../data/content'
+import { useI18n } from '../lib/i18n'
 
-function TickerGroup() {
+function TickerGroup({ phrases }) {
   return (
     <div className="ticker-group">
-      {tickerPhrases.map((phrase) => (
-        <span className="ticker-item" key={phrase.text}>
+      {phrases.map((phrase, idx) => (
+        <span className="ticker-item" key={`${idx}-${phrase.text}`}>
           {phrase.em ? <em>{phrase.text}</em> : phrase.text}
           <span className="ticker-dot" aria-hidden="true" />
         </span>
@@ -14,11 +14,13 @@ function TickerGroup() {
 }
 
 export default function Ticker() {
+  const { t } = useI18n()
+
   return (
     <div className="ticker" aria-hidden="true">
       <div className="ticker-track">
-        <TickerGroup />
-        <TickerGroup />
+        <TickerGroup phrases={t.ticker} />
+        <TickerGroup phrases={t.ticker} />
       </div>
     </div>
   )

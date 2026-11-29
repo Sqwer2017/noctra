@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useI18n } from '../lib/i18n'
 import Icon from './Icon'
 
 export default function BackToTop() {
   const [visible, setVisible] = useState(false)
+  const { t } = useI18n()
 
   useEffect(() => {
     const update = () => setVisible(window.scrollY > 900)
@@ -21,7 +23,7 @@ export default function BackToTop() {
       className={`to-top ${visible ? 'is-visible' : ''}`}
       type="button"
       onClick={handleClick}
-      aria-label="Наверх"
+      aria-label={t.backToTop}
       tabIndex={visible ? 0 : -1}
     >
       <Icon name="arrowUp" size={17} />

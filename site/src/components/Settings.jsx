@@ -1,15 +1,18 @@
 import { useRef } from 'react'
+import { useI18n } from '../lib/i18n'
 import { usePreferences } from '../lib/preferences'
 import { useBodyLock } from '../lib/useBodyLock'
 import { useDialogFocus } from '../lib/useDialogFocus'
 import { useToast } from '../lib/toast'
 import Icon from './Icon'
+import { LanguagePicker } from './LanguageSwitcher'
 import { AccentPicker, AtmospherePicker, GuidePicker, MoodPreview } from './PreferencesControls'
 
 export default function Settings({ open, onClose, onReplayIntro, onStartTour }) {
   const panelRef = useRef(null)
   const closeRef = useRef(null)
   const { reset } = usePreferences()
+  const { t } = useI18n()
   const toast = useToast()
 
   useBodyLock(open)
@@ -19,7 +22,7 @@ export default function Settings({ open, onClose, onReplayIntro, onStartTour }) 
 
   const handleReset = () => {
     reset()
-    toast({ title: 'Настройки сброшены', text: 'Вернули фиалковый акцент и спокойный туман.' })
+    toast({ title: t.settings.resetTitle, text: t.settings.resetText })
   }
 
   return (
@@ -29,10 +32,10 @@ export default function Settings({ open, onClose, onReplayIntro, onStartTour }) 
       <aside className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title" ref={panelRef}>
         <div className="settings-head">
           <span className="settings-heading">
-            <span className="eyebrow">Настройки</span>
-            <h2 id="settings-title">Твой Noctra.</h2>
+            <span className="eyebrow">{t.settings.eyebrow}</span>
+            <h2 id="settings-title">{t.settings.title}</h2>
           </span>
-          <button className="icon-btn" type="button" onClick={onClose} aria-label="Закрыть настройки" ref={closeRef}>
+          <button className="icon-btn" type="button" onClick={onClose} aria-label={t.settings.closeAria} ref={closeRef}>
             <Icon name="close" size={20} />
           </button>
         </div>
@@ -42,6 +45,7 @@ export default function Settings({ open, onClose, onReplayIntro, onStartTour }) 
             <MoodPreview compact />
           </div>
 
+          <LanguagePicker compact />
           <GuidePicker />
           <AccentPicker compact />
           <AtmospherePicker compact />
@@ -50,14 +54,14 @@ export default function Settings({ open, onClose, onReplayIntro, onStartTour }) 
             <button type="button" onClick={onStartTour}>
               <span>
                 <Icon name="sparkle" size={17} />
-                Пройти тур по сайту
+                {t.settings.startTour}
               </span>
               <Icon name="arrowRight" size={16} />
             </button>
             <button type="button" onClick={onReplayIntro}>
               <span>
                 <Icon name="play" size={17} />
-                Повторить заставку
+                {t.settings.replayIntro}
               </span>
               <Icon name="arrowRight" size={16} />
             </button>
@@ -67,10 +71,10 @@ export default function Settings({ open, onClose, onReplayIntro, onStartTour }) 
         <div className="settings-foot">
           <button className="settings-reset" type="button" onClick={handleReset}>
             <Icon name="refresh" size={15} />
-            Сбросить
+            {t.settings.reset}
           </button>
           <button className="btn btn-primary" type="button" onClick={onClose}>
-            Готово
+            {t.settings.done}
           </button>
         </div>
       </aside>

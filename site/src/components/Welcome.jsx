@@ -1,32 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
+import { useI18n } from '../lib/i18n'
 import { usePreferences } from '../lib/preferences'
 import { useBodyLock } from '../lib/useBodyLock'
 import { useDialogFocus } from '../lib/useDialogFocus'
 import Icon from './Icon'
+import { LanguageMenu } from './LanguageSwitcher'
 import Logo from './Logo'
 import { AccentPicker, AtmospherePicker, GuidePicker, MoodPreview } from './PreferencesControls'
-
-const steps = [
-  {
-    kicker: '01 · знакомство',
-    title: 'Сначала — как тебя вести.',
-    text: 'Выбери сопровождение по сайту. Подсказки можно оставить короткими, включить полный тур или отключить совсем.',
-  },
-  {
-    kicker: '02 · цвет',
-    title: 'Какой у Noctra характер?',
-    text: 'Выбери акцент. Он сразу появится на кнопках, ссылках и в плеере, а мы запомним выбор.',
-  },
-  {
-    kicker: '03 · атмосфера',
-    title: 'Последний штрих.',
-    text: 'Настрой фон: тёплый туман, медленная аврора или полная тишина без движения.',
-  },
-]
 
 export default function Welcome({ onDone }) {
   const [step, setStep] = useState(0)
   const { preferences } = usePreferences()
+  const { t } = useI18n()
+  const steps = t.welcome.steps
   const panelRef = useRef(null)
   const headingRef = useRef(null)
 
@@ -44,9 +30,12 @@ export default function Welcome({ onDone }) {
       <div className="welcome-backdrop" aria-hidden="true" />
       <div className="welcome-top container">
         <Logo size={30} />
-        <button className="welcome-skip" type="button" onClick={() => onDone({ tour: false })}>
-          Пропустить знакомство
-        </button>
+        <div className="welcome-top-actions">
+          <LanguageMenu />
+          <button className="welcome-skip" type="button" onClick={() => onDone({ tour: false })}>
+            {t.welcome.skip}
+          </button>
+        </div>
       </div>
 
       <div className="welcome-shell container">
@@ -66,7 +55,7 @@ export default function Welcome({ onDone }) {
           </div>
 
           <div className="welcome-actions">
-            <div className="welcome-progress" aria-label={`Шаг ${step + 1} из 3`}>
+            <div className="welcome-progress" aria-label={t.welcome.stepAria(step + 1)}>
               {steps.map((item, index) => (
                 <span key={item.kicker} data-active={index === step} data-done={index < step} />
               ))}
@@ -76,17 +65,17 @@ export default function Welcome({ onDone }) {
             <div className="welcome-buttons">
               {step > 0 ? (
                 <button className="btn btn-ghost" type="button" onClick={() => setStep(step - 1)}>
-                  Назад
+                  {t.welcome.back}
                 </button>
               ) : null}
               {step < steps.length - 1 ? (
                 <button className="btn btn-primary" type="button" onClick={() => setStep(step + 1)}>
-                  Дальше
+                  {t.welcome.next}
                   <Icon name="arrowRight" size={16} />
                 </button>
               ) : (
                 <button className="btn btn-primary" type="button" onClick={finish}>
-                  Начать
+                  {t.welcome.start}
                   <Icon name="arrowRight" size={16} />
                 </button>
               )}
@@ -98,7 +87,7 @@ export default function Welcome({ onDone }) {
           <MoodPreview />
           <div className="welcome-aside-note">
             <Icon name="check" size={13} />
-            Выбор можно изменить в любой момент
+            {t.welcome.note}
           </div>
         </div>
       </div>

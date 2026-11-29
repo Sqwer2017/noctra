@@ -3,8 +3,10 @@ import {
   ANDROID_APK_URL,
   ANDROID_RELEASES_URL,
   RELEASES_URL,
-  SOURCE_URL,
+  SOURCE_URL_EN,
+  SOURCE_URL_RU,
 } from '../data/content'
+import { useI18n } from './i18n'
 import { useToast } from '../lib/toast'
 
 const ReleasesContext = createContext(null)
@@ -12,13 +14,13 @@ const RELEASE_CACHE = 'noctra:latest-release'
 const DOWNLOADS_KEY = 'noctra:downloads'
 const FALLBACK_RELEASE = { tag: 'v0.1.0', exeUrl: null, size: null, publishedAt: null }
 
-export const DEVICE_META = {
-  windows: { label: 'Windows', icon: 'monitor', detail: 'Windows 10 / 11 · x64' },
-  android: { label: 'Android', icon: 'smartphone', detail: 'Android · бета' },
-  ios: { label: 'iPhone / iPad', icon: 'smartphone', detail: 'iOS · сборки пока нет' },
-  macos: { label: 'macOS', icon: 'laptop', detail: 'macOS · экспериментально' },
-  linux: { label: 'Linux', icon: 'terminal', detail: 'Linux · из исходников' },
-  unknown: { label: 'Твоё устройство', icon: 'monitor', detail: 'Определяем систему' },
+const DEVICE_ICONS = {
+  windows: 'monitor',
+  android: 'smartphone',
+  ios: 'smartphone',
+  macos: 'laptop',
+  linux: 'terminal',
+  unknown: 'monitor',
 }
 
 export function detectDevice() {
@@ -34,19 +36,21 @@ export function detectDevice() {
   return 'unknown'
 }
 
-function buildTarget(id, release) {
+function buildTarget(id, release, t, lang) {
+  const tr = t.download.targets
+  const sourceUrl = lang === 'ru' ? SOURCE_URL_RU : SOURCE_URL_EN
   if (id === 'windows') {
     const direct = Boolean(release.exeUrl)
     return {
       id,
       label: 'Windows',
       icon: 'monitor',
-      actionLabel: 'Скачать для Windows',
-      sub: release.size ? `Установщик · ${formatSize(release.size)}` : 'Установщик · x64',
+      actionLabel: tr.windows.actionLabel,
+      sub: release.size ? `${tr.windows.installer} · ${formatSize(release.size, t.download.mbUnit)}` : tr.windows.subFallback,
       href: direct ? release.exeUrl : RELEASES_URL,
       direct,
       external: !direct,
-      status: direct ? 'Доступно' : 'GitHub',
+      status: direct ? tr.windows.statusLive : tr.windows.statusGithub,
       tone: direct ? 'live' : 'quiet',
     }
   }
@@ -55,12 +59,12 @@ function buildTarget(id, release) {
       id,
       label: 'Android',
       icon: 'smartphone',
-      actionLabel: 'Скачать APK',
-      sub: 'APK · бета',
+      actionLabel: tr.android.actionLabel,
+      sub: tr.android.sub,
       href: ANDROID_APK_URL,
       direct: true,
       external: false,
-      status: 'Бета',
+      status: tr.android.status,
       tone: 'soft',
     }
   }
@@ -69,14 +73,14 @@ function buildTarget(id, release) {
       id,
       label: 'iPhone / iPad',
       icon: 'smartphone',
-      actionLabel: 'Скачать APK для Android',
-      sub: 'iOS-сборки пока нет',
+      actionLabel: tr.ios.actionLabel,
+      sub: tr.ios.sub,
       href: ANDROID_APK_URL,
       direct: true,
       external: false,
-      status: 'Только Android',
+      status: tr.ios.status,
       tone: 'quiet',
-      note: 'APK устанавливается на Android. Версия для iOS пока в работе.',
+      note: tr.ios.note,
     }
   }
   if (id === 'macos') {
@@ -84,12 +88,12 @@ function buildTarget(id, release) {
       id,
       label: 'macOS',
       icon: 'laptop',
-      actionLabel: 'Открыть релизы',
-      sub: 'DMG · экспериментально',
+      actionLabel: tr.macos.actionLabel,
+      sub: tr.macos.sub,
       href: RELEASES_URL,
       direct: false,
       external: true,
-      status: 'Эксперимент',
+      status: tr.macos.status,
       tone: 'quiet',
     }
   }
@@ -97,24 +101,24 @@ function buildTarget(id, release) {
     id: 'linux',
     label: 'Linux',
     icon: 'terminal',
-    actionLabel: 'Собрать из исходников',
-    sub: 'AppImage пока нет',
-    href: SOURCE_URL,
+    actionLabel: tr.linux.actionLabel,
+    sub: tr.linux.sub,
+    href: sourceUrl,
     direct: false,
     external: true,
-    status: 'Исходники',
+    status: tr.linux.status,
     tone: 'quiet',
   }
 }
 
-function formatSize(bytes) {
+function formatSize(bytes, unit = 'MB') {
   if (!bytes) return ''
   const megabytes = Math.round(bytes / 1024 / 1024)
-  return `${megabytes} МБ`
+  return `${megabytes} ${unit}`
 }
 
-export function formatCount(value) {
-  return new Intl.NumberFormat('ru-RU').format(Math.max(0, Math.round(value)))
+export function formatCount(value, locale = 'ru-RU') {
+  return new Intl.NumberFormat(locale).format(Math.max(0, Math.round(value)))
 }
 
 function readCache() {
@@ -235,39 +239,47 @@ function useDownloadCount() {
 export function DownloadsProvider({ children }) {
   const device = useMemo(() => detectDevice(), [])
   const { release, loading } = useLatestRelease()
+  const { t, lang } = useI18n()
   const toast = useToast()
 
-  const targets = useMemo(() => ['windows', 'android', 'linux', 'macos'].map((id) => buildTarget(id, release)), [release])
+  const targets = useMemo(
+    () => ['windows', 'android', 'linux', 'macos'].map((id) => buildTarget(id, release, t, lang)),
+    [release, t, lang],
+  )
   const primary = useMemo(() => {
-    if (device === 'ios') return buildTarget('ios', release)
+    if (device === 'ios') return buildTarget('ios', release, t, lang)
     return targets.find((target) => target.id === device) ?? targets[0]
-  }, [device, release, targets])
-  const deviceMeta = DEVICE_META[device] ?? DEVICE_META.unknown
+  }, [device, release, targets, t, lang])
+  const deviceMeta = useMemo(() => {
+    const info = t.download.deviceMeta[device] ?? t.download.deviceMeta.unknown
+    return { ...info, icon: DEVICE_ICONS[device] ?? 'monitor' }
+  }, [device, t])
   const { count, register } = useDownloadCount()
 
   const start = useCallback(
     (target = primary) => {
+      const msg = t.download.toasts
       if (target.direct) {
         register()
         if (target.id === 'android') {
-          toast({ title: 'Загрузка началась', text: 'APK для Android. Спасибо, что слушаешь Noctra.' })
+          toast({ title: msg.androidStartTitle, text: msg.androidStartText })
         } else if (target.id === 'ios') {
-          toast({ title: 'Скачиваем APK', text: 'Файл подойдёт для Android. iOS-версия пока в работе.' })
+          toast({ title: msg.iosStartTitle, text: msg.iosStartText })
         } else {
-          toast({ title: 'Загрузка началась', text: `Установщик Noctra ${release.tag}.` })
+          toast({ title: msg.winStartTitle, text: `${msg.winStartText} ${release.tag}.` })
         }
         return
       }
 
       if (target.id === 'linux') {
-        toast({ title: 'Открываем исходники', text: 'Инструкция по сборке откроется на GitHub.' })
+        toast({ title: msg.linuxOpenTitle, text: msg.linuxOpenText })
       } else if (target.id === 'android') {
-        toast({ title: 'Открываем релизы', text: 'APK доступен на GitHub.' })
+        toast({ title: msg.androidOpenTitle, text: msg.androidOpenText })
       } else {
-        toast({ title: 'Открываем GitHub', text: 'Свежие сборки и исходный код Noctra.' })
+        toast({ title: msg.githubOpenTitle, text: msg.githubOpenText })
       }
     },
-    [primary, register, release.tag, toast],
+    [primary, register, release.tag, t, toast],
   )
 
   const value = useMemo(

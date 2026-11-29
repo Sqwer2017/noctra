@@ -1,15 +1,26 @@
 import { useRef } from 'react'
-import { navLinks, SOCIALS } from '../data/content'
-import { useDownloads } from '../lib/downloads'
+import { SOCIALS } from '../data/content'
+import { formatCount, useDownloads } from '../lib/downloads'
+import { useI18n } from '../lib/i18n'
 import { useBodyLock } from '../lib/useBodyLock'
 import { useDialogFocus } from '../lib/useDialogFocus'
 import Icon from './Icon'
+import { LanguagePicker } from './LanguageSwitcher'
 import Logo from './Logo'
+
+const NAV_IDS = [
+  { href: '#features', key: 'features' },
+  { href: '#screens', key: 'screens' },
+  { href: '#mood', key: 'mood' },
+  { href: '#download', key: 'download' },
+  { href: '#faq', key: 'faq' },
+]
 
 export default function MobileMenu({ open, onClose, onOpenSettings }) {
   const panelRef = useRef(null)
   const closeRef = useRef(null)
   const { primary, count, start } = useDownloads()
+  const { t, locale } = useI18n()
 
   useBodyLock(open)
   useDialogFocus(open, onClose, panelRef, closeRef)
@@ -25,25 +36,27 @@ export default function MobileMenu({ open, onClose, onOpenSettings }) {
   }
 
   return (
-    <div className="menu-sheet" id="mobile-menu" role="dialog" aria-modal="true" aria-label="Меню сайта" ref={panelRef}>
+    <div className="menu-sheet" id="mobile-menu" role="dialog" aria-modal="true" aria-label={t.nav.menuAria} ref={panelRef}>
       <div className="menu-top container">
         <Logo size={30} />
-        <button className="icon-btn" type="button" onClick={onClose} aria-label="Закрыть меню" ref={closeRef}>
+        <button className="icon-btn" type="button" onClick={onClose} aria-label={t.nav.closeMenu} ref={closeRef}>
           <Icon name="close" size={20} />
         </button>
       </div>
 
-      <nav className="menu-nav container" aria-label="Мобильная навигация">
-        {navLinks.map((link, index) => (
+      <nav className="menu-nav container" aria-label={t.nav.mobileAria}>
+        {NAV_IDS.map((link, index) => (
           <a key={link.href} href={link.href} onClick={(event) => jump(event, link.href)}>
             <span className="menu-index">0{index + 1}</span>
-            <span>{link.label}</span>
+            <span>{t.nav[link.key]}</span>
             <Icon name="arrowRight" size={18} />
           </a>
         ))}
       </nav>
 
       <div className="menu-bottom container">
+        <LanguagePicker compact />
+
         <a
           className="btn btn-primary btn-lg menu-download"
           href={primary.href}
@@ -57,7 +70,9 @@ export default function MobileMenu({ open, onClose, onOpenSettings }) {
           <Icon name="download" size={17} />
           {primary.actionLabel}
         </a>
-        <p className="menu-count">{count.toLocaleString('ru-RU')} скачиваний · открытый код</p>
+        <p className="menu-count">
+          {formatCount(count, locale)} {t.mobileMenu.countSuffix}
+        </p>
 
         <div className="menu-socials">
           {SOCIALS.map((social) => (
@@ -83,7 +98,7 @@ export default function MobileMenu({ open, onClose, onOpenSettings }) {
           }}
         >
           <Icon name="sliders" size={17} />
-          Настроить сайт
+          {t.nav.customize}
         </button>
       </div>
     </div>

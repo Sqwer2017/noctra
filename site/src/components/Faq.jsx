@@ -1,27 +1,32 @@
-import { faqs, ISSUES_URL } from '../data/content'
+import { ISSUES_URL } from '../data/content'
+import { useI18n } from '../lib/i18n'
 import Icon from './Icon'
 
 export default function Faq() {
+  const { t } = useI18n()
+
   return (
     <section className="section faq" id="faq">
       <div className="container faq-grid">
         <div className="faq-intro" data-reveal>
-          <span className="eyebrow">FAQ</span>
+          <span className="eyebrow">{t.faq.eyebrow}</span>
           <h2>
-            Коротко о <em>важном</em>.
+            {t.faq.headingBefore}
+            <em>{t.faq.headingEm}</em>
+            {t.faq.headingAfter}
           </h2>
-          <p>Если чего-то не хватает, вопрос можно задать прямо на GitHub.</p>
+          <p>{t.faq.lead}</p>
           <a className="text-link" href={ISSUES_URL} target="_blank" rel="noreferrer">
-            Задать вопрос
+            {t.faq.ask}
             <Icon name="arrowUpRight" size={15} />
           </a>
         </div>
 
         <div className="faq-list">
-          {faqs.map((item, index) => (
+          {t.faq.items.map((item, index) => (
             <details
               className="faq-item"
-              key={item.q}
+              key={`${index}-${item.q}`}
               name="noctra-faq"
               open={index === 0}
               data-reveal

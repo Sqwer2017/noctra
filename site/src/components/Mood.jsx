@@ -1,19 +1,21 @@
+import { useI18n } from '../lib/i18n'
 import Icon from './Icon'
 import { AccentPicker, AtmospherePicker, MoodPreview } from './PreferencesControls'
 
 export default function Mood({ onOpenSettings }) {
+  const { t } = useI18n()
+
   return (
     <section className="section mood" id="mood">
       <div className="container mood-grid">
         <div className="mood-copy" data-reveal>
-          <span className="eyebrow">Подстрой под себя</span>
+          <span className="eyebrow">{t.mood.eyebrow}</span>
           <h2>
-            Цвет <em>настроения</em>.
+            {t.mood.headingBefore}
+            <em>{t.mood.headingEm}</em>
+            {t.mood.headingAfter}
           </h2>
-          <p>
-            Выбери оттенок и атмосферу. Изменения применяются сразу и остаются на этом устройстве.
-            Никаких аккаунтов и облачных профилей.
-          </p>
+          <p>{t.mood.lead}</p>
 
           <div className="mood-controls" data-tour="mood">
             <AccentPicker />
@@ -23,10 +25,10 @@ export default function Mood({ onOpenSettings }) {
           <div className="mood-foot">
             <span className="mood-note">
               <Icon name="check" size={13} />
-              Сохраняется автоматически
+              {t.mood.autoSaved}
             </span>
             <button type="button" className="text-link" onClick={onOpenSettings}>
-              Больше настроек
+              {t.mood.moreSettings}
               <Icon name="arrowUpRight" size={15} />
             </button>
           </div>
@@ -37,9 +39,9 @@ export default function Mood({ onOpenSettings }) {
           <div className="mood-preview-caption">
             <span>
               <Icon name="info" size={14} />
-              Так интерфейс выглядит в твоём настроении
+              {t.mood.previewCaption}
             </span>
-            <span>живой предпросмотр</span>
+            <span>{t.mood.livePreview}</span>
           </div>
         </div>
       </div>

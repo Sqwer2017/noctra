@@ -19,6 +19,7 @@ import SourcesStrip from './components/SourcesStrip'
 import Ticker from './components/Ticker'
 import Tour from './components/Tour'
 import Welcome from './components/Welcome'
+import { useI18n } from './lib/i18n'
 import { usePreferences } from './lib/preferences'
 import { useReveal } from './lib/useReveal'
 
@@ -56,6 +57,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [tourOpen, setTourOpen] = useState(false)
   const [tourMode, setTourMode] = useState('brief')
+  const { t } = useI18n()
   const { preferences } = usePreferences()
   const tourTimer = useRef(null)
 
@@ -120,7 +122,7 @@ export default function App() {
       <ScrollProgress />
 
       <a className="skip-link" href="#main">
-        Перейти к содержимому
+        {t.skipToContent}
       </a>
 
       <div className="site" inert={siteInert ? '' : undefined}>

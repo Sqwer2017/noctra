@@ -1,15 +1,17 @@
 import { useId } from 'react'
+import { useI18n } from '../lib/i18n'
 import { ACCENTS, ATMOSPHERES, GUIDES, usePreferences } from '../lib/preferences'
 import Icon from './Icon'
 import Logo from './Logo'
 
 export function AccentPicker({ compact = false }) {
   const { preferences, update } = usePreferences()
+  const { t } = useI18n()
   const name = useId()
 
   return (
     <fieldset className={`picker ${compact ? 'picker--compact' : ''}`}>
-      <legend className="picker-legend">Акцент</legend>
+      <legend className="picker-legend">{t.preferences.accentLegend}</legend>
       <div className="accent-options">
         {ACCENTS.map((accent) => {
           const selected = preferences.accent === accent.id
@@ -25,7 +27,7 @@ export function AccentPicker({ compact = false }) {
               <span className="accent-dot" style={{ '--swatch': accent.color }} aria-hidden="true">
                 <Icon name="check" size={12} />
               </span>
-              <span className="accent-name">{accent.name}</span>
+              <span className="accent-name">{t.preferences.accents[accent.id] ?? accent.name}</span>
             </label>
           )
         })}
@@ -36,14 +38,16 @@ export function AccentPicker({ compact = false }) {
 
 export function AtmospherePicker({ compact = false }) {
   const { preferences, update } = usePreferences()
+  const { t } = useI18n()
   const name = useId()
 
   return (
     <fieldset className={`picker ${compact ? 'picker--compact' : ''}`}>
-      <legend className="picker-legend">Атмосфера</legend>
+      <legend className="picker-legend">{t.preferences.atmosphereLegend}</legend>
       <div className="atmo-options">
         {ATMOSPHERES.map((atmosphere) => {
           const selected = preferences.atmosphere === atmosphere.id
+          const localized = t.preferences.atmospheres[atmosphere.id] ?? atmosphere
           return (
             <label className="atmo-option" data-selected={selected} key={atmosphere.id}>
               <input
@@ -55,8 +59,8 @@ export function AtmospherePicker({ compact = false }) {
               />
               <span className="atmo-thumb" data-atmo={atmosphere.id} aria-hidden="true" />
               <span className="atmo-copy">
-                <strong>{atmosphere.name}</strong>
-                <small>{atmosphere.hint}</small>
+                <strong>{localized.name}</strong>
+                <small>{localized.hint}</small>
               </span>
             </label>
           )
@@ -68,14 +72,16 @@ export function AtmospherePicker({ compact = false }) {
 
 export function GuidePicker() {
   const { preferences, update } = usePreferences()
+  const { t } = useI18n()
   const name = useId()
 
   return (
     <fieldset className="picker">
-      <legend className="picker-legend">Сопровождение</legend>
+      <legend className="picker-legend">{t.preferences.guideLegend}</legend>
       <div className="guide-options">
         {GUIDES.map((guide, index) => {
           const selected = preferences.guide === guide.id
+          const localized = t.preferences.guides[guide.id] ?? guide
           return (
             <label className="guide-option" data-selected={selected} key={guide.id}>
               <input
@@ -87,8 +93,8 @@ export function GuidePicker() {
               />
               <span className="guide-index">0{index + 1}</span>
               <span className="guide-copy">
-                <strong>{guide.name}</strong>
-                <small>{guide.hint}</small>
+                <strong>{localized.name}</strong>
+                <small>{localized.hint}</small>
               </span>
               <span className="guide-check" aria-hidden="true">
                 <Icon name="check" size={12} />
@@ -103,16 +109,17 @@ export function GuidePicker() {
 
 export function MoodPreview({ compact = false }) {
   const { accent, preferences } = usePreferences()
+  const { t } = useI18n()
 
   return (
     <div
       className={`mood-preview ${compact ? 'mood-preview--compact' : ''}`}
       data-atmosphere={preferences.atmosphere}
-      aria-label="Предпросмотр оформления"
+      aria-label={t.preferences.previewAria}
     >
       <div className="preview-head">
         <Logo size={compact ? 18 : 22} />
-        <span className="preview-chip">Предпросмотр</span>
+        <span className="preview-chip">{t.preferences.previewChip}</span>
       </div>
 
       <div className="preview-cover" aria-hidden="true">
@@ -154,7 +161,7 @@ export function MoodPreview({ compact = false }) {
 
       <div className="preview-footer">
         <span className="preview-accent" style={{ '--swatch': accent.color }} />
-        <span>{accent.name}</span>
+        <span>{t.preferences.accents[accent.id] ?? accent.name}</span>
       </div>
     </div>
   )

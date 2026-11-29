@@ -6,22 +6,29 @@ import {
   RELEASES_URL,
   REPO_URL,
   SOCIALS,
-  navLinks,
 } from '../data/content'
+import { useI18n } from '../lib/i18n'
 import Icon from './Icon'
 import Logo from './Logo'
 
+const FOOTER_NAV = [
+  { href: '#features', key: 'features' },
+  { href: '#screens', key: 'screens' },
+  { href: '#mood', key: 'mood' },
+  { href: '#download', key: 'download' },
+]
+
 export default function Footer({ onOpenSettings, onStartTour, onReplayIntro }) {
+  const { t } = useI18n()
+
   return (
     <footer className="site-footer">
       <div className="container">
         <div className="footer-top">
           <div className="footer-brand" data-reveal>
             <Logo size={38} />
-            <p>Музыка после шума.</p>
-            <span className="footer-brand-desc">
-              Независимый плеер для Windows и Android. Открытый код, локальные данные, никакой рекламы.
-            </span>
+            <p>{t.footer.tagline}</p>
+            <span className="footer-brand-desc">{t.footer.desc}</span>
             <div className="footer-socials">
               {SOCIALS.map((social) => (
                 <a
@@ -40,19 +47,19 @@ export default function Footer({ onOpenSettings, onStartTour, onReplayIntro }) {
 
           <div className="footer-cols">
             <div className="footer-col">
-              <h3>Продукт</h3>
-              {navLinks.slice(0, 4).map((link) => (
+              <h3>{t.footer.productCol}</h3>
+              {FOOTER_NAV.map((link) => (
                 <a key={link.href} href={link.href}>
-                  {link.label}
+                  {t.nav[link.key]}
                 </a>
               ))}
               <a href={RELEASES_URL} target="_blank" rel="noreferrer">
-                Все релизы
+                {t.footer.allReleases}
               </a>
             </div>
 
             <div className="footer-col">
-              <h3>Проект</h3>
+              <h3>{t.footer.projectCol}</h3>
               <a href={REPO_URL} target="_blank" rel="noreferrer">
                 GitHub
               </a>
@@ -60,23 +67,23 @@ export default function Footer({ onOpenSettings, onStartTour, onReplayIntro }) {
                 Issues
               </a>
               <a href={LICENSE_URL} target="_blank" rel="noreferrer">
-                Лицензия MIT
+                {t.footer.license}
               </a>
               <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
-                Приватность
+                {t.footer.privacy}
               </a>
             </div>
 
             <div className="footer-col">
-              <h3>Настроить</h3>
+              <h3>{t.footer.customizeCol}</h3>
               <button type="button" onClick={onOpenSettings}>
-                Внешний вид
+                {t.footer.appearance}
               </button>
               <button type="button" onClick={onStartTour}>
-                Пройти тур
+                {t.footer.takeTour}
               </button>
               <button type="button" onClick={onReplayIntro}>
-                Заставка
+                {t.footer.intro}
               </button>
             </div>
           </div>
@@ -85,7 +92,7 @@ export default function Footer({ onOpenSettings, onStartTour, onReplayIntro }) {
         <div className="footer-bottom">
           <span>© 2026 Noctra · MIT</span>
           <span className="footer-credit">
-            Сделано на базе{' '}
+            {t.footer.basedOn}{' '}
             <a href="https://github.com/rootscripts/riff" target="_blank" rel="noreferrer">
               Riff
             </a>{' '}
@@ -94,7 +101,7 @@ export default function Footer({ onOpenSettings, onStartTour, onReplayIntro }) {
               NOTICE
             </a>
           </span>
-          <span>Все товарные знаки принадлежат их владельцам</span>
+          <span>{t.footer.trademarks}</span>
         </div>
 
         <div className="footer-wordmark" aria-hidden="true">

@@ -1,22 +1,32 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { screenshots } from '../data/content'
+import { useI18n } from '../lib/i18n'
 import { useBodyLock } from '../lib/useBodyLock'
 import { useDialogFocus } from '../lib/useDialogFocus'
 import Icon from './Icon'
 
 export default function Gallery() {
+  const { t } = useI18n()
   const [active, setActive] = useState(0)
   const [lightbox, setLightbox] = useState(false)
-  const current = screenshots[active]
+  const localizedShots = useMemo(
+    () =>
+      screenshots.map((shot) => {
+        const copy = t.gallery.items.find((item) => item.id === shot.id) ?? shot
+        return { ...shot, ...copy }
+      }),
+    [t],
+  )
+  const current = localizedShots[active]
 
   const handleTabKey = (event) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
     let next = active
-    if (event.key === 'ArrowLeft') next = (active - 1 + screenshots.length) % screenshots.length
-    if (event.key === 'ArrowRight') next = (active + 1) % screenshots.length
+    if (event.key === 'ArrowLeft') next = (active - 1 + localizedShots.length) % localizedShots.length
+    if (event.key === 'ArrowRight') next = (active + 1) % localizedShots.length
     if (event.key === 'Home') next = 0
-    if (event.key === 'End') next = screenshots.length - 1
+    if (event.key === 'End') next = localizedShots.length - 1
     setActive(next)
     const tabs = event.currentTarget.parentElement?.querySelectorAll('[role="tab"]')
     tabs?.[next]?.focus()
@@ -27,17 +37,19 @@ export default function Gallery() {
       <div className="container">
         <div className="section-head section-head--split" data-reveal>
           <div>
-            <span className="eyebrow">Загляни внутрь</span>
+            <span className="eyebrow">{t.gallery.eyebrow}</span>
             <h2>
-              Тёмный, живой и <em>твой</em>.
+              {t.gallery.headingBefore}
+              <em>{t.gallery.headingEm}</em>
+              {t.gallery.headingAfter}
             </h2>
           </div>
-          <p>Пять состояний Noctra: от спокойной главной до полноэкранного плеера.</p>
+          <p>{t.gallery.lead}</p>
         </div>
 
         <div className="gallery-shell" data-reveal>
-          <div className="gallery-tabs" role="tablist" aria-label="Экраны Noctra" data-tour="screens">
-            {screenshots.map((shot, index) => (
+          <div className="gallery-tabs" role="tablist" aria-label={t.gallery.tablistAria} data-tour="screens">
+            {localizedShots.map((shot, index) => (
               <button
                 key={shot.id}
                 type="button"
@@ -68,7 +80,12 @@ export default function Gallery() {
                 </span>
                 <span className="shot-bar-view">{current.label}</span>
               </div>
-              <button type="button" className="shot-open" onClick={() => setLightbox(true)} aria-label={`Открыть скриншот: ${current.title}`}>
+              <button
+                type="button"
+                className="shot-open"
+                onClick={() => setLightbox(true)}
+                aria-label={`${t.gallery.openShot} ${current.title}`}
+              >
                 <span className="shot-stage" key={current.id}>
                   <img src={current.image} width="1800" height="929" alt={current.alt} loading="lazy" />
                 </span>
@@ -94,19 +111,21 @@ export default function Gallery() {
 
       {lightbox ? (
         <Lightbox
+          shots={localizedShots}
           index={active}
           onChange={setActive}
           onClose={() => setLightbox(false)}
+          t={t}
         />
       ) : null}
     </section>
   )
 }
 
-function Lightbox({ index, onChange, onClose }) {
+function Lightbox({ shots, index, onChange, onClose, t }) {
   const panelRef = useRef(null)
   const closeRef = useRef(null)
-  const shot = screenshots[index]
+  const shot = shots[index]
   const close = useCallback(() => onClose(), [onClose])
 
   useBodyLock(true)
@@ -114,21 +133,21 @@ function Lightbox({ index, onChange, onClose }) {
 
   useEffect(() => {
     const handleKey = (event) => {
-      if (event.key === 'ArrowLeft') onChange((index - 1 + screenshots.length) % screenshots.length)
-      if (event.key === 'ArrowRight') onChange((index + 1) % screenshots.length)
+      if (event.key === 'ArrowLeft') onChange((index - 1 + shots.length) % shots.length)
+      if (event.key === 'ArrowRight') onChange((index + 1) % shots.length)
     }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
-  }, [index, onChange])
+  }, [index, onChange, shots.length])
 
   return (
-    <div className="lightbox" role="dialog" aria-modal="true" aria-label={`Скриншот: ${shot.title}`} ref={panelRef}>
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={`${t.gallery.shotAria} ${shot.title}`} ref={panelRef}>
       <div className="lightbox-top">
         <span className="lightbox-count">
-          0{index + 1} / 0{screenshots.length}
+          0{index + 1} / 0{shots.length}
         </span>
         <span className="lightbox-title">{shot.title}</span>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть" ref={closeRef}>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={t.gallery.close} ref={closeRef}>
           <Icon name="close" size={20} />
         </button>
       </div>
@@ -137,8 +156,8 @@ function Lightbox({ index, onChange, onClose }) {
         <button
           type="button"
           className="lightbox-nav lightbox-nav--prev"
-          onClick={() => onChange((index - 1 + screenshots.length) % screenshots.length)}
-          aria-label="Предыдущий скриншот"
+          onClick={() => onChange((index - 1 + shots.length) % shots.length)}
+          aria-label={t.gallery.prev}
         >
           <Icon name="chevronLeft" size={22} />
         </button>
@@ -146,8 +165,8 @@ function Lightbox({ index, onChange, onClose }) {
         <button
           type="button"
           className="lightbox-nav lightbox-nav--next"
-          onClick={() => onChange((index + 1) % screenshots.length)}
-          aria-label="Следующий скриншот"
+          onClick={() => onChange((index + 1) % shots.length)}
+          aria-label={t.gallery.next}
         >
           <Icon name="chevronRight" size={22} />
         </button>
