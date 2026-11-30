@@ -11891,7 +11891,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (bSaveMix) {
       if (isDailyMix) {
-        bSaveMix.style.display = 'inline-flex';
+        bSaveMix.style.display = 'flex';
         bSaveMix.onclick = (e) => {
           e.preventDefault();
           e.stopPropagation();

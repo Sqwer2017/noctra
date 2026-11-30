@@ -11224,14 +11224,15 @@ body.hide-albums-tab #nav-albums {
 .playlist-actions {
   display: flex !important;
   align-items: center !important;
-  gap: 16px !important;
+  flex-wrap: wrap !important;
+  gap: 12px !important;
   padding: 6px 0 !important;
-  margin-top: 8px !important;
+  margin-top: 4px !important;
 }
 #view-album:not(.is-daily-mix) #daily-mix-feedback {
   display: none !important;
 }
-#view-album:not(.is-daily-mix) :is(#btn-dm-like, #btn-dm-dislike) {
+#view-album:not(.is-daily-mix) :is(#btn-dm-like, #btn-dm-dislike, #btn-save-mix-playlist) {
   display: none !important;
 }
 #view-album.is-daily-mix #btn-save-album {
@@ -16885,14 +16886,31 @@ body[data-new-badge-ver="1.0.1"] .noctra-new-badge[data-new-ver="1.0.1"] {
 
 /* --- Save Generated Mix / Daily Mix as Playlist --- */
 .save-mix-btn {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 13px;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 14px;
+  margin-top: -2px;
   font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 600;
   border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.save-mix-btn svg,
+.save-mix-btn .noctra-new-badge {
+  flex-shrink: 0;
+}
+.save-mix-btn > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .save-mix-cover-row {
   display: flex;
