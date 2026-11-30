@@ -83,28 +83,173 @@ function resolveDevSourceTarget(payload = {}) {
   return { ok: true, file: relativeFile, path: normalizedPath, line, column, uri };
 }
 
+function convertPathToDataUri(val) {
+  if (typeof val !== 'string' || !val) return val;
+  if (val.startsWith('data:image/') || val.startsWith('http://') || val.startsWith('https://')) return val;
+  let p = val;
+  if (p.startsWith('file://')) {
+    try {
+      p = require('url').fileURLToPath(p);
+    } catch (_) {
+      p = p.replace(/^file:\/\/\/?/, '');
+    }
+  }
+  try {
+    if (fs.existsSync(p)) {
+      const ext = path.extname(p).toLowerCase();
+      let mime = 'image/jpeg';
+      if (ext === '.png') mime = 'image/png';
+      else if (ext === '.webp') mime = 'image/webp';
+      else if (ext === '.gif') mime = 'image/gif';
+      else if (ext === '.svg') mime = 'image/svg+xml';
+      const buf = fs.readFileSync(p);
+      return `data:${mime};base64,${buf.toString('base64')}`;
+    }
+  } catch (_) {}
+  return val;
+}
+
+function prepareAccountPayload(payload) {
+  if (!payload || typeof payload !== 'object') return payload;
+  if (payload.kind === 'media') return payload;
+  let clone;
+  try { clone = JSON.parse(JSON.stringify(payload)); } catch (_) { return payload; }
+  const ls = clone.localStorage || (clone.data ? clone.data : clone);
+  if (!ls || typeof ls !== 'object') return clone;
+
+  for (const k of ['riff_user_avatar', 'muriel_user_avatar', 'riff_user_banner', 'muriel_user_banner']) {
+    if (ls[k]) ls[k] = convertPathToDataUri(ls[k]);
+  }
+
+  for (const pk of ['riff_profile_v1', 'muriel_profile_v1']) {
+    if (ls[pk]) {
+      try {
+        const prof = typeof ls[pk] === 'string' ? JSON.parse(ls[pk]) : ls[pk];
+        if (prof) {
+          if (prof.avatar) prof.avatar = convertPathToDataUri(prof.avatar);
+          if (prof.banner) prof.banner = convertPathToDataUri(prof.banner);
+          if (prof.user) {
+            if (prof.user.avatar) prof.user.avatar = convertPathToDataUri(prof.user.avatar);
+            if (prof.user.banner) prof.user.banner = convertPathToDataUri(prof.user.banner);
+          }
+          ls[pk] = JSON.stringify(prof);
+        }
+      } catch (_) {}
+    }
+  }
+
+  const avatarVal = ls['riff_user_avatar'] || ls['muriel_user_avatar'] || '';
+  const bannerVal = ls['riff_user_banner'] || ls['muriel_user_banner'] || '';
+  const profileVal = ls['riff_profile_v1'] || ls['muriel_profile_v1'] || '';
+
+  if (avatarVal) {
+    ls['riff_user_avatar'] = avatarVal;
+    ls['muriel_user_avatar'] = avatarVal;
+  }
+  if (bannerVal) {
+    ls['riff_user_banner'] = bannerVal;
+    ls['muriel_user_banner'] = bannerVal;
+  }
+  if (profileVal) {
+    ls['riff_profile_v1'] = profileVal;
+    ls['muriel_profile_v1'] = profileVal;
+    ls['devsize_pc_profile_v1'] = profileVal;
+  }
+
+  let parsedProf = null;
+  try {
+    if (profileVal) parsedProf = JSON.parse(profileVal);
+  } catch (_) {}
+
+  const transfer = {
+    avatar: avatarVal || (parsedProf && parsedProf.avatar) || '',
+    banner: bannerVal || (parsedProf && parsedProf.banner) || '',
+    nickname: (parsedProf && parsedProf.user && parsedProf.user.name) || ls['riff_user_nickname'] || ls['muriel_user_name'] || '',
+    bio: (parsedProf && parsedProf.user && parsedProf.user.bio) || ls['riff_user_bio'] || '',
+    effect: (parsedProf && parsedProf.user && parsedProf.user.effect) || ls['riff_user_banner_fx'] || 'none'
+  };
+  if (transfer.avatar || transfer.banner || transfer.nickname || transfer.bio) {
+    ls['devsize_pc_transfer_v1'] = JSON.stringify(transfer);
+  }
+
+  return clone;
+}
+
+function inflateAccountBytes(bytes) {
+  const attempts = [
+    () => zlib.inflateRawSync(bytes),
+    () => zlib.inflateSync(bytes),
+    () => zlib.gunzipSync(bytes),
+    () => bytes
+  ];
+  let lastErr = null;
+  for (const fn of attempts) {
+    try {
+      const out = fn();
+      const parsed = JSON.parse(out.toString('utf8'));
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('Could not parse account payload');
+}
+
 function encryptAccount(dataObj) {
-  const jsonStr = typeof dataObj === 'string' ? dataObj : JSON.stringify(dataObj);
+  const prepared = prepareAccountPayload(dataObj);
+  const jsonStr = typeof prepared === 'string' ? prepared : JSON.stringify(prepared);
   const compressed = zlib.deflateRawSync(Buffer.from(jsonStr, 'utf8'));
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', RFACC_KEY, iv);
   const encrypted = Buffer.concat([cipher.update(compressed), cipher.final()]);
   const tag = cipher.getAuthTag();
   const header = Buffer.from('RFAC');
-  return Buffer.concat([header, iv, tag, encrypted]);
+  const out = Buffer.concat([header, iv, tag, encrypted]);
+  // Self-verify integrity before ever writing to disk or Google Drive
+  decryptAccount(out);
+  return out;
 }
 
 function decryptAccount(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 32) throw new Error('Invalid account file');
+  if (!Buffer.isBuffer(buffer) || buffer.length < 2) throw new Error('Invalid account file');
+
+  // Legacy plain JSON or gzip fallback
+  if (buffer[0] === 0x7b) {
+    const parsed = JSON.parse(buffer.toString('utf8'));
+    if (parsed && typeof parsed === 'object') return parsed;
+  }
+  if (buffer[0] === 0x1f && buffer[1] === 0x8b) {
+    return inflateAccountBytes(buffer);
+  }
+
+  if (buffer.length < 32) throw new Error('Invalid account file');
   if (buffer.subarray(0, 4).toString('utf8') !== 'RFAC') throw new Error('Invalid file header');
-  const iv = buffer.subarray(4, 16);
-  const tag = buffer.subarray(16, 32);
-  const encrypted = buffer.subarray(32);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', RFACC_KEY, iv);
-  decipher.setAuthTag(tag);
-  const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
-  const decompressed = zlib.inflateRawSync(decrypted);
-  return JSON.parse(decompressed.toString('utf8'));
+
+  const tryDecryptSlice = (buf) => {
+    const iv = buf.subarray(4, 16);
+    const tag = buf.subarray(16, 32);
+    const encrypted = buf.subarray(32);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', RFACC_KEY, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
+    return inflateAccountBytes(decrypted);
+  };
+
+  try {
+    return tryDecryptSlice(buffer);
+  } catch (primaryErr) {
+    // Handle accidental trailing CRLF/LF from multipart upload framing
+    let trimmedLen = buffer.length;
+    while (trimmedLen > 32 && (buffer[trimmedLen - 1] === 0x0a || buffer[trimmedLen - 1] === 0x0d)) {
+      trimmedLen--;
+    }
+    if (trimmedLen !== buffer.length && trimmedLen > 32) {
+      try {
+        return tryDecryptSlice(buffer.subarray(0, trimmedLen));
+      } catch (_) {}
+    }
+    throw primaryErr;
+  }
 }
 const { LIBRARY_DIR, DATA_DIR, resolveBinary, tutorialDone, markTutorialDone, readStartupConfig, writeStartupConfig, cookieJarHasYtLogin } = require('../shared/platform');
 const { getLauncherInfo, installLauncher } = require('./launcher');
@@ -537,11 +682,43 @@ function runGUI() {
     mainWindow.on('unmaximize', persistWindowState);
     mainWindow.on('enter-full-screen', persistWindowState);
     mainWindow.on('leave-full-screen', persistWindowState);
+    let closeSyncInFlight = false;
+    let allowImmediateClose = false;
     mainWindow.on('close', (e) => {
       persistWindowState();
       if (trayOnClose && tray && !isQuitting) {
         e.preventDefault();
         mainWindow.hide();
+        try {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('noctra-flush-cloud-sync', { blocking: false });
+          }
+        } catch (_) {}
+        return;
+      }
+      if (!allowImmediateClose && mainWindow && !mainWindow.isDestroyed()) {
+        e.preventDefault();
+        if (closeSyncInFlight) return;
+        closeSyncInFlight = true;
+        let finished = false;
+        const finishClose = () => {
+          if (finished) return;
+          finished = true;
+          closeSyncInFlight = false;
+          allowImmediateClose = true;
+          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+        };
+        const timeout = setTimeout(finishClose, 3800);
+        ipcMain.once('noctra-flush-cloud-sync-done', () => {
+          clearTimeout(timeout);
+          finishClose();
+        });
+        try {
+          mainWindow.webContents.send('noctra-flush-cloud-sync', { blocking: true });
+        } catch (_) {
+          clearTimeout(timeout);
+          finishClose();
+        }
       }
     });
 
@@ -725,7 +902,30 @@ function runGUI() {
 
       ipcMain.handle('pick-media', async () => {
         const r = await dialog.showOpenDialog(mainWindow, { properties: ['openFile'], filters: [{ name: 'Media', extensions: ['png','jpg','jpeg','webp','gif','mp4','webm'] }] });
-        return r.canceled ? null : pathToFileURL(r.filePaths[0]).href;
+        if (r.canceled || !r.filePaths || !r.filePaths[0]) return null;
+        const srcPath = r.filePaths[0];
+        try {
+          const ext = path.extname(srcPath).toLowerCase() || '.png';
+          const rawBuf = fs.readFileSync(srcPath);
+          const hash = crypto.createHash('sha1').update(rawBuf).digest('hex').slice(0, 12);
+          const mediaDir = path.join(DATA_DIR, 'user-media');
+          fs.mkdirSync(mediaDir, { recursive: true });
+          const destPath = path.join(mediaDir, `${Date.now()}-${hash}${ext}`);
+          fs.writeFileSync(destPath, rawBuf);
+          const isImage = ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext);
+          // Embed portable data URI for normal images (<= 2.5 MB) so avatars/banners/covers
+          // survive external file deletion AND sync reliably across PC <-> Android via Google Drive.
+          if (isImage && rawBuf.length <= 2.5 * 1024 * 1024) {
+            let mime = 'image/jpeg';
+            if (ext === '.png') mime = 'image/png';
+            else if (ext === '.webp') mime = 'image/webp';
+            else if (ext === '.gif') mime = 'image/gif';
+            return `data:${mime};base64,${rawBuf.toString('base64')}`;
+          }
+          return pathToFileURL(destPath).href;
+        } catch (_) {
+          return pathToFileURL(srcPath).href;
+        }
       });
 
       ipcMain.handle('import-audio-files', async () => {
@@ -1250,6 +1450,36 @@ function runGUI() {
 
       ipcMain.on('set-tray-on-close', (e, v) => {
         trayOnClose = !!v;
+      });
+
+      const getLaunchAtLoginArgs = () => (app.isPackaged ? [] : [app.getAppPath()]);
+      ipcMain.handle('get-launch-at-login', () => {
+        try {
+          if (process.platform === 'win32' || process.platform === 'darwin') {
+            const info = app.getLoginItemSettings({
+              path: process.execPath,
+              args: getLaunchAtLoginArgs()
+            });
+            if (info && typeof info.openAtLogin === 'boolean') return info.openAtLogin;
+          }
+        } catch (_) {}
+        return !!readStartupConfig().launchAtLogin;
+      });
+      ipcMain.handle('set-launch-at-login', (e, enabled) => {
+        const want = !!enabled;
+        try {
+          if (process.platform === 'win32' || process.platform === 'darwin') {
+            app.setLoginItemSettings({
+              openAtLogin: want,
+              path: process.execPath,
+              args: getLaunchAtLoginArgs()
+            });
+          }
+          writeStartupConfig({ launchAtLogin: want });
+          return { ok: true, enabled: want };
+        } catch (err) {
+          return { ok: false, enabled: !want, error: err && err.message ? err.message : 'Failed to update startup setting' };
+        }
       });
 
       ipcMain.handle('get-multi-instance', () => !!readStartupConfig().multiInstance);
@@ -1987,6 +2217,7 @@ function runGUI() {
       }
 
       const DRIVE_BACKUP_NAME = 'noctra-account.rfacc';
+      const DRIVE_MEDIA_NAME = 'noctra-media.rfacc';
       const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 
       function driveScopeGranted(auth) {
@@ -2022,71 +2253,181 @@ function runGUI() {
         return response;
       }
 
-      async function driveFindBackup() {
+      const DRIVE_BACKUP_FALLBACK_NAME = 'noctra-account.bak.rfacc';
+      let driveOpQueue = Promise.resolve();
+      function runDriveSerialized(fn) {
+        const next = driveOpQueue.then(() => fn(), () => fn());
+        driveOpQueue = next.catch(() => {});
+        return next;
+      }
+
+      async function driveListFiles(fileName = DRIVE_BACKUP_NAME) {
         const params = new URLSearchParams({
           spaces: 'appDataFolder',
-          q: `name = '${DRIVE_BACKUP_NAME}' and trashed = false`,
+          q: `name = '${fileName}' and trashed = false`,
           fields: 'files(id,name,modifiedTime,size)',
           orderBy: 'modifiedTime desc',
-          pageSize: '1'
+          pageSize: '10'
         });
         const response = await driveApiFetch('/files?' + params.toString());
         const data = await response.json();
-        const file = data && Array.isArray(data.files) ? data.files[0] : null;
-        return file || null;
+        return data && Array.isArray(data.files) ? data.files : [];
+      }
+
+      async function driveFindFile(fileName = DRIVE_BACKUP_NAME) {
+        const files = await driveListFiles(fileName);
+        const nonEmpty = files.find(f => Number(f.size || 0) >= 32);
+        return nonEmpty || files[0] || null;
+      }
+
+      async function driveFindBackup() {
+        return driveFindFile(DRIVE_BACKUP_NAME);
+      }
+
+      async function driveUploadRawBuffer(fileName, buffer, existingFiles) {
+        const list = Array.isArray(existingFiles) ? existingFiles : await driveListFiles(fileName);
+        const primary = list.find(f => Number(f.size || 0) >= 32) || list[0] || null;
+        let uploaded = null;
+
+        if (primary) {
+          // Direct binary media upload avoids multipart framing corruption on updates
+          const uploadPath = `/upload/drive/v3/files/${encodeURIComponent(primary.id)}?uploadType=media&fields=id,name,modifiedTime,size`;
+          const response = await driveApiFetch(uploadPath, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: buffer
+          });
+          uploaded = await response.json();
+        } else {
+          // Atomic single-request multipart create (never leaves a 0-byte placeholder file)
+          const boundary = 'noctra-' + crypto.randomBytes(16).toString('hex');
+          const metadata = { name: fileName, parents: ['appDataFolder'] };
+          const body = Buffer.concat([
+            Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`, 'utf8'),
+            Buffer.from(`--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n`, 'utf8'),
+            buffer,
+            Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8')
+          ]);
+          const response = await driveApiFetch('/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime,size', {
+            method: 'POST',
+            headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+            body
+          });
+          uploaded = await response.json();
+        }
+
+        const reportedSize = Number(uploaded && uploaded.size);
+        if (Number.isFinite(reportedSize) && reportedSize > 0 && reportedSize !== buffer.length) {
+          throw new Error(`Upload size mismatch (expected ${buffer.length} bytes, Drive saved ${reportedSize})`);
+        }
+
+        // Remove stale extra duplicate files (e.g. 0-byte leftovers from interrupted syncs)
+        const keptId = (uploaded && uploaded.id) || (primary && primary.id) || '';
+        if (list.length > 1 && keptId) {
+          for (const extra of list) {
+            if (extra && extra.id && extra.id !== keptId) {
+              driveApiFetch(`/files/${encodeURIComponent(extra.id)}`, { method: 'DELETE' }).catch(() => {});
+            }
+          }
+        }
+
+        return { uploaded, keptId };
+      }
+
+      async function driveUploadNamedFile(fileName, payload, updateAuthStats) {
+        return runDriveSerialized(async () => {
+          const buffer = encryptAccount(payload || {});
+          const existingList = await driveListFiles(fileName);
+          let result;
+          try {
+            result = await driveUploadRawBuffer(fileName, buffer, existingList);
+          } catch (err) {
+            // Single clean retry on transient network/size mismatch
+            result = await driveUploadRawBuffer(fileName, buffer, existingList);
+          }
+          const { uploaded, keptId } = result;
+
+          // Maintain a rolling safety copy of the primary account backup so a future interrupted upload never causes data loss
+          if (fileName === DRIVE_BACKUP_NAME) {
+            try {
+              await driveUploadRawBuffer(DRIVE_BACKUP_FALLBACK_NAME, buffer);
+            } catch (_) {}
+          }
+
+          if (updateAuthStats) {
+            try {
+              const auth = readGoogleOAuthData();
+              if (auth) {
+                auth.lastBackupAt = Date.now();
+                auth.lastBackupFileId = keptId;
+                auth.lastBackupModifiedTime = (uploaded && uploaded.modifiedTime) || '';
+                auth.lastBackupSize = buffer.length;
+                writeGoogleOAuthData(auth);
+              }
+            } catch (_) {}
+          }
+          return {
+            success: true,
+            fileId: keptId,
+            modifiedTime: (uploaded && uploaded.modifiedTime) || '',
+            size: buffer.length,
+            lastBackupAt: Date.now()
+          };
+        });
       }
 
       async function driveUploadBackup(payload) {
-        const existing = await driveFindBackup();
-        const buffer = encryptAccount(payload || {});
-        const boundary = 'noctra-' + crypto.randomBytes(12).toString('hex');
-        const metadata = existing
-          ? { name: DRIVE_BACKUP_NAME }
-          : { name: DRIVE_BACKUP_NAME, parents: ['appDataFolder'] };
-        const body = Buffer.concat([
-          Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`, 'utf8'),
-          Buffer.from(`--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n`, 'utf8'),
-          buffer,
-          Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8')
-        ]);
-        const uploadPath = existing
-          ? `/upload/drive/v3/files/${encodeURIComponent(existing.id)}?uploadType=multipart&fields=id,name,modifiedTime,size`
-          : '/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime,size';
-        const response = await driveApiFetch(uploadPath, {
-          method: existing ? 'PATCH' : 'POST',
-          headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-          body
-        });
-        const uploaded = await response.json();
-        try {
-          const auth = readGoogleOAuthData();
-          if (auth) {
-            auth.lastBackupAt = Date.now();
-            auth.lastBackupFileId = uploaded.id || (existing && existing.id) || '';
-            auth.lastBackupModifiedTime = uploaded.modifiedTime || '';
-            auth.lastBackupSize = buffer.length;
-            writeGoogleOAuthData(auth);
+        return driveUploadNamedFile(DRIVE_BACKUP_NAME, payload, true);
+      }
+
+      async function driveDownloadNamedFile(fileName) {
+        return runDriveSerialized(async () => {
+          const primaryList = await driveListFiles(fileName);
+          const candidates = [...primaryList];
+          if (fileName === DRIVE_BACKUP_NAME) {
+            try {
+              const fallbackList = await driveListFiles(DRIVE_BACKUP_FALLBACK_NAME);
+              candidates.push(...fallbackList);
+            } catch (_) {}
           }
-        } catch (_) {}
-        return {
-          success: true,
-          fileId: uploaded.id || (existing && existing.id) || '',
-          modifiedTime: uploaded.modifiedTime || '',
-          size: buffer.length,
-          lastBackupAt: Date.now()
-        };
+          if (!candidates.length) return null;
+
+          let lastErr = null;
+          for (const candidate of candidates) {
+            if (!candidate || !candidate.id) continue;
+            const reportedSize = Number(candidate.size);
+            if (Number.isFinite(reportedSize) && reportedSize > 0 && reportedSize < 32) {
+              continue;
+            }
+            try {
+              const response = await driveApiFetch(`/files/${encodeURIComponent(candidate.id)}?alt=media`);
+              const buffer = Buffer.from(await response.arrayBuffer());
+              if (!buffer || buffer.length < 2) continue;
+              const decoded = decryptAccount(buffer);
+              if (decoded && typeof decoded === 'object') {
+                return {
+                  data: decoded,
+                  modifiedTime: candidate.modifiedTime || '',
+                  size: buffer.length
+                };
+              }
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+          if (lastErr) throw lastErr;
+          return null;
+        });
       }
 
       async function driveRestoreBackup() {
-        const existing = await driveFindBackup();
-        if (!existing) throw new Error('No Noctra backup was found on Google Drive');
-        const response = await driveApiFetch(`/files/${encodeURIComponent(existing.id)}?alt=media`);
-        const buffer = Buffer.from(await response.arrayBuffer());
+        const res = await driveDownloadNamedFile(DRIVE_BACKUP_NAME);
+        if (!res) throw new Error('No Noctra backup was found on Google Drive');
         return {
           success: true,
-          data: decryptAccount(buffer),
-          modifiedTime: existing.modifiedTime || '',
-          size: buffer.length
+          data: res.data,
+          modifiedTime: res.modifiedTime,
+          size: res.size
         };
       }
 
@@ -2168,6 +2509,61 @@ function runGUI() {
       ipcMain.handle('gdrive-restore', async () => {
         try {
           return await driveRestoreBackup();
+        } catch (err) {
+          return { success: false, error: err && err.message ? err.message : 'Google Drive restore failed' };
+        }
+      });
+
+      ipcMain.handle('gdrive-find', async () => {
+        try {
+          const [accountFile, mediaFile] = await Promise.all([
+            driveFindFile(DRIVE_BACKUP_NAME),
+            driveFindFile(DRIVE_MEDIA_NAME)
+          ]);
+          return { success: true, accountFile, mediaFile };
+        } catch (err) {
+          return { success: false, error: err && err.message ? err.message : 'Google Drive find failed' };
+        }
+      });
+
+      ipcMain.handle('gdrive-backup-split', async (event, payload) => {
+        try {
+          const { accountPayload, mediaPayload } = payload || {};
+          const res = await driveUploadNamedFile(DRIVE_BACKUP_NAME, accountPayload || {}, true);
+          let mediaRes = null;
+          if (mediaPayload && typeof mediaPayload === 'object') {
+            mediaRes = await driveUploadNamedFile(DRIVE_MEDIA_NAME, mediaPayload, false);
+          }
+          return {
+            success: true,
+            fileId: res.fileId,
+            modifiedTime: res.modifiedTime,
+            size: res.size,
+            lastBackupAt: res.lastBackupAt,
+            mediaUploaded: Boolean(mediaRes),
+            mediaSize: mediaRes ? mediaRes.size : 0
+          };
+        } catch (err) {
+          return { success: false, error: err && err.message ? err.message : 'Google Drive sync failed' };
+        }
+      });
+
+      ipcMain.handle('gdrive-restore-split', async (event, opts) => {
+        try {
+          const includeMedia = Boolean(opts && opts.includeMedia);
+          const accountRes = await driveDownloadNamedFile(DRIVE_BACKUP_NAME);
+          if (!accountRes) return { success: true, notFound: true, data: null, mediaData: null };
+          let mediaRes = null;
+          if (includeMedia) {
+            try { mediaRes = await driveDownloadNamedFile(DRIVE_MEDIA_NAME); } catch (_) {}
+          }
+          return {
+            success: true,
+            data: accountRes.data,
+            modifiedTime: accountRes.modifiedTime,
+            size: accountRes.size,
+            mediaData: mediaRes ? mediaRes.data : null
+          };
         } catch (err) {
           return { success: false, error: err && err.message ? err.message : 'Google Drive restore failed' };
         }

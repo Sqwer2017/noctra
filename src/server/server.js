@@ -15,6 +15,9 @@ const { spawn } = require("child_process");
 const { StringDecoder } = require("string_decoder");
 const dns = require('dns');
 const net = require('net');
+const { HttpsProxyAgent } = require('https-proxy-agent');
+const { HttpProxyAgent } = require('http-proxy-agent');
+const { SocksProxyAgent } = require('socks-proxy-agent');
 
 const os = require('os');
 const PORT = 38472;
@@ -115,6 +118,35 @@ const logger = require('../shared/logger');
 const { getSystemAudioOutputInfo } = require('../shared/audio-output');
 
 let serverActiveProxy = '';
+const proxyAgentCache = { key: '', https: null, http: null };
+
+function getProxyAgent(protocol) {
+  const key = serverActiveProxy + '|' + protocol;
+  if (proxyAgentCache.key === key) {
+    return protocol === 'https:' ? proxyAgentCache.https : proxyAgentCache.http;
+  }
+  proxyAgentCache.key = key;
+  proxyAgentCache.https = keepAliveHttpsAgent;
+  proxyAgentCache.http = undefined;
+  if (serverActiveProxy) {
+    try {
+      if (/^socks/i.test(serverActiveProxy)) {
+        const agent = new SocksProxyAgent(serverActiveProxy);
+        proxyAgentCache.https = agent;
+        proxyAgentCache.http = agent;
+      } else if (protocol === 'https:') {
+        proxyAgentCache.https = new HttpsProxyAgent(serverActiveProxy);
+      } else {
+        proxyAgentCache.http = new HttpProxyAgent(serverActiveProxy);
+      }
+    } catch (err) {
+      try { logger.log('warn', 'Proxy agent setup failed: ' + (err && err.message ? err.message : err)); } catch (_) {}
+      proxyAgentCache.https = keepAliveHttpsAgent;
+      proxyAgentCache.http = undefined;
+    }
+  }
+  return protocol === 'https:' ? proxyAgentCache.https : proxyAgentCache.http;
+}
 
 function checkProxyAlive(proxyUrl, timeoutMs = 1200) {
   return new Promise((resolve) => {
@@ -748,7 +780,7 @@ function verifyStreamPlayable(streamUrl, userAgent, redirectsLeft = 3) {
       }
       const req = https.request(streamUrl, {
         method: 'GET',
-        agent: keepAliveHttpsAgent,
+        agent: getProxyAgent('https:'),
         family: 4,
         timeout: 5000,
         headers: {
@@ -918,7 +950,7 @@ async function fetchDirectYoutubeStreamServer(videoId, quality = 'medium') {
         hostname: c.host || 'www.youtube.com',
         path: '/youtubei/v1/player?prettyPrint=false',
         method: 'POST',
-        agent: keepAliveHttpsAgent,
+        agent: getProxyAgent('https:'),
         family: 4,
         timeout: 4000,
         headers: reqHeaders
@@ -1354,6 +1386,7 @@ async function ytmNextRequest(reqBody, timeoutMs = 6000) {
         path: '/youtubei/v1/next?prettyPrint=false',
         method: 'POST',
         family: 4,
+        agent: getProxyAgent('https:'),
         timeout: timeoutMs,
         headers: {
           ...headers,
@@ -2014,7 +2047,7 @@ function directYoutubeSearch(query, isMusic = false, limit = 40) {
       hostname: 'www.youtube.com',
       path: '/youtubei/v1/search?prettyPrint=false',
       method: 'POST',
-      agent: keepAliveHttpsAgent,
+      agent: getProxyAgent('https:'),
       family: 4,
       timeout: 8000,
       headers: {
@@ -2405,6 +2438,7 @@ async function cacheResolvedStreamToDisk(rawStreamUrl, primaryCleanId, secondary
           fileSize: buf.length
         });
       }
+      enforceCacheLimit().catch(() => {});
     }
   } catch (_) {
     try { if (fs.existsSync(tempPath)) await fs.promises.unlink(tempPath); } catch (_) {}
@@ -2414,6 +2448,58 @@ async function cacheResolvedStreamToDisk(rawStreamUrl, primaryCleanId, secondary
     }
   } finally {
     downloadingSet.delete(mainId);
+  }
+}
+
+async function enforceCacheLimit(overrideLimitMb) {
+  try {
+    let limitMb = Number(overrideLimitMb);
+    if (!Number.isFinite(limitMb) || limitMb <= 0) {
+      const cfg = readConfig();
+      limitMb = Number(cfg.cacheLimitMb) || 2048;
+    }
+    const limitBytes = limitMb * 1024 * 1024;
+    if (limitBytes <= 0) return { removed: 0, totalBytes: 0 };
+    const files = await fs.promises.readdir(CACHE_DIR);
+    const audioExtRegex = /\.(opus|webm|m4a|mp3)$/i;
+    const entries = [];
+    let totalBytes = 0;
+    for (const file of files) {
+      if (audioExtRegex.test(file) && !file.includes('.temp.')) {
+        const fullPath = path.join(CACHE_DIR, file);
+        try {
+          const stat = await fs.promises.stat(fullPath);
+          const cleanId = file.replace(audioExtRegex, '');
+          const meta = trackMetadataIndex[cleanId] || {};
+          entries.push({
+            file,
+            fullPath,
+            cleanId,
+            size: stat.size,
+            lastPlayed: Number(meta.lastPlayed) || stat.mtimeMs || 0
+          });
+          totalBytes += stat.size;
+        } catch (_) {}
+      }
+    }
+    if (totalBytes <= limitBytes) return { removed: 0, totalBytes };
+    entries.sort((a, b) => a.lastPlayed - b.lastPlayed);
+    let removed = 0;
+    for (const item of entries) {
+      if (totalBytes <= limitBytes) break;
+      try {
+        await fs.promises.unlink(item.fullPath);
+        totalBytes -= item.size;
+        removed++;
+        delete trackMetadataIndex[item.cleanId];
+      } catch (_) {}
+    }
+    if (removed > 0) {
+      try { fs.writeFileSync(METADATA_PATH, JSON.stringify(trackMetadataIndex, null, 2), 'utf-8'); } catch (_) {}
+    }
+    return { removed, totalBytes };
+  } catch (_) {
+    return { removed: 0, totalBytes: 0 };
   }
 }
 
@@ -2605,7 +2691,7 @@ async function ytmSearchRequest(query, params = YTM_SONGS_PARAMS, attempt = 0, t
       hostname: 'music.youtube.com',
       path: '/youtubei/v1/search?prettyPrint=false',
       method: 'POST',
-      agent: attempt === 0 ? keepAliveHttpsAgent : false,
+      agent: attempt === 0 ? getProxyAgent('https:') : false,
       family: 4,
       timeout: timeoutMs,
       headers: {
@@ -3525,6 +3611,7 @@ async function handleStreamInfo(req, res, trackUrl, trackId, platform = 'youtube
   const parsedUrl = (req && req.url) ? require('url').parse(req.url, true) : { query: {} };
   const forShare = Boolean(parsedUrl.query && parsedUrl.query.forShare === '1');
   const forceYtDlp = Boolean(parsedUrl.query && parsedUrl.query.forceYtDlp === '1');
+  const cacheNow = Boolean(parsedUrl.query && parsedUrl.query.cacheNow === '1');
   const quality = (parsedUrl.query && parsedUrl.query.quality) || 'medium';
   const queryQ = (parsedUrl.query && parsedUrl.query.q) ? String(parsedUrl.query.q).trim() : '';
   let cleanId = cleanTrackId(trackId);
@@ -3601,6 +3688,9 @@ async function handleStreamInfo(req, res, trackUrl, trackId, platform = 'youtube
       (cleanId ? streamUrlCache.get(cleanId.toLowerCase() + '_' + quality) : null) ||
       (metaStreamKey ? streamUrlCache.get(metaStreamKey) : null);
     if (cached && !isStreamCacheExpired(cached)) {
+      if (cacheNow && cached.data && cached.data.rawStreamUrl && !cached.data.rawStreamUrl.includes('.m3u8')) {
+        await cacheResolvedStreamToDisk(cached.data.rawStreamUrl, cleanId, cached.data.resolvedId || cleanId, platform, meta).catch(() => {});
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(cached.data));
     } else if (cached) {
@@ -3684,13 +3774,37 @@ async function handleStreamInfo(req, res, trackUrl, trackId, platform = 'youtube
       if (cleanId) streamUrlCache.set(cleanId.toLowerCase() + '_' + quality, { timestamp: Date.now(), data });
       if (metaStreamKey) streamUrlCache.set(metaStreamKey, { timestamp: Date.now(), data });
       if (!forShare && resolvedStreamUrl) {
+        if (cacheNow) {
+          (async () => {
+            try {
+              if (!resolvedStreamUrl.includes('.m3u8')) {
+                await cacheResolvedStreamToDisk(resolvedStreamUrl, cleanId, resolvedId || cleanId, platform, meta).catch(() => {});
+              }
+              let diskFile = (cleanId && await findCachedFile(cleanId)) || (resolvedId && await findCachedFile(resolvedId)) || findCachedFileByMeta(title, artist);
+              if (!diskFile) {
+                const dlTarget = resolvedId ? ('https://www.youtube.com/watch?v=' + resolvedId) : trackUrl;
+                if (dlTarget) {
+                  await downloadTrackToDisk(dlTarget, cleanId || resolvedId, platform, meta).catch(() => {});
+                  diskFile = (cleanId && await findCachedFile(cleanId)) || (resolvedId && await findCachedFile(resolvedId)) || findCachedFileByMeta(title, artist);
+                }
+              }
+              data.cachedToDisk = Boolean(diskFile);
+              if (diskFile) data.isLocal = true;
+            } catch (_) {}
+            if (!res.writableEnded) {
+              res.writeHead(200, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify(data));
+            }
+          })();
+          return;
+        }
         setTimeout(() => {
           if (!resolvedStreamUrl.includes('.m3u8')) {
             cacheResolvedStreamToDisk(resolvedStreamUrl, cleanId, resolvedId || cleanId, platform, meta).catch(() => {});
           } else {
             downloadTrackToDisk(resolvedId ? ('https://www.youtube.com/watch?v=' + resolvedId) : trackUrl, resolvedId || cleanId, platform, meta).catch(() => {});
           }
-        }, 2000);
+        }, 2500);
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(data));
@@ -4400,7 +4514,13 @@ async function fetchArtistInfo(artistName, hintTrack = '') {
 
 async function handleLocalTrack(req, res, trackId) {
   const cleanId = cleanTrackId(trackId);
+  const parsedUrl = (req && req.url) ? require('url').parse(req.url, true) : { query: {} };
+  const qTitle = (parsedUrl.query && parsedUrl.query.title) ? String(parsedUrl.query.title).trim() : '';
+  const qArtist = (parsedUrl.query && parsedUrl.query.artist) ? String(parsedUrl.query.artist).trim() : '';
   let filePath = await findCachedFile(cleanId);
+  if (!filePath && (qTitle || qArtist)) {
+    filePath = findCachedFileByMeta(qTitle, qArtist);
+  }
   if (!filePath) {
     for (const [cid, meta] of Object.entries(trackMetadataIndex)) {
       if (cid === cleanId || (meta && meta.title && cleanTrackId(meta.title) === cleanId)) {
@@ -4632,7 +4752,7 @@ async function handleGoogleVideoChunkedProxy(req, res, targetUrl, initialUrl) {
     } else {
       headers['Range'] = `bytes=${pos}-${end}`;
     }
-    const r = https.request(u, { method: 'GET', family: 4, agent: keepAliveHttpsAgent, headers, timeout: 20000 }, (pr) => {
+    const r = https.request(u, { method: 'GET', family: 4, agent: getProxyAgent('https:'), headers, timeout: 20000 }, (pr) => {
       if ([301, 302, 303, 307, 308].includes(pr.statusCode) && pr.headers.location) {
         pr.resume();
         return resolve({ redirect: new URL(pr.headers.location, u).toString() });
@@ -4775,7 +4895,7 @@ async function handleAudioProxy(req, res, targetUrl, redirectsLeft = 5, origUrl 
     const proxyReq = client.request(targetUrl, {
       method: req.method,
       family: 4,
-      agent: parsed.protocol === 'https:' ? keepAliveHttpsAgent : undefined,
+      agent: getProxyAgent(parsed.protocol),
       headers: forward
     }, (proxyRes) => {
       if (res.writableEnded) {
@@ -6520,6 +6640,7 @@ function pathfinderRequest(accessToken, variables) {
         'Referer': 'https://open.spotify.com/',
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
       },
+      agent: getProxyAgent('https:'),
       timeout: 15000
     }, (r) => {
       if (r.statusCode !== 200) {
@@ -8244,6 +8365,7 @@ function requestSpotifyToken(params) {
         'Content-Type': 'application/x-www-form-urlencoded',
         'Content-Length': Buffer.byteLength(postData)
       },
+      agent: getProxyAgent('https:'),
       timeout: 15000
     }, (resp) => {
       let body = '';
@@ -8503,6 +8625,7 @@ async function queryOfficialDeepLApi(text, targetLang, key) {
         'Content-Type': 'application/json',
         'Content-Length': Buffer.byteLength(postData)
       },
+      agent: getProxyAgent('https:'),
       timeout: 9000
     }, (res) => {
       let b = '';
@@ -8561,7 +8684,7 @@ function queryGoogleTranslateFallback(text, to) {
       path: `/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(cleanTo)}&dt=t`,
       method: 'POST',
       family: 4,
-      agent: keepAliveHttpsAgent,
+      agent: getProxyAgent('https:'),
       timeout: 6000,
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
@@ -9201,6 +9324,7 @@ function callLastFmApi(params, secret, method = 'POST') {
         'Content-Type': 'application/x-www-form-urlencoded',
         'Content-Length': Buffer.byteLength(bodyData)
       },
+      agent: getProxyAgent('https:'),
       timeout: 10000
     }, (res) => {
       let raw = '';
@@ -9675,8 +9799,9 @@ async function requestHandler(req, res) {
       } else {
         serverActiveProxy = '';
       }
+      proxyAgentCache.key = '__reset__';
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: true }));
+      res.end(JSON.stringify({ success: true, active: Boolean(serverActiveProxy) }));
     });
     return;
   }
@@ -10242,7 +10367,19 @@ async function requestHandler(req, res) {
       }
     } catch (e) {}
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ success: true, count: tracks.length, totalBytes, tracks }));
+    return res.end(JSON.stringify({ success: true, count: tracks.length, totalBytes, tracks, cacheDir: CACHE_DIR }));
+  }
+
+  if (parsedUrl.pathname === '/api/enforce-cache-limit') {
+    const limitMb = Math.max(256, Number(parsedUrl.query && parsedUrl.query.limitMb) || 2048);
+    try {
+      const cfg = readConfig();
+      cfg.cacheLimitMb = limitMb;
+      writeConfig(cfg);
+    } catch (_) {}
+    const result = await enforceCacheLimit(limitMb);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ success: true, limitMb, ...result }));
   }
 
   if (parsedUrl.pathname === '/api/track-analysis') {

@@ -1,14 +1,65 @@
 'use strict';
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+function loadDotEnv() {
+  const candidates = [
+    path.join(process.cwd(), '.env'),
+    path.join(__dirname, '../../.env'),
+    path.join(__dirname, '../.env'),
+    path.join(__dirname, '.env')
+  ];
+  try {
+    const { app } = require('electron');
+    if (app && typeof app.getPath === 'function') {
+      candidates.push(path.join(app.getPath('userData'), '.env'));
+    }
+  } catch (_) {}
+
+  for (const envPath of candidates) {
+    try {
+      if (fs.existsSync(envPath)) {
+        const content = fs.readFileSync(envPath, 'utf8');
+        for (const rawLine of content.split(/\r?\n/)) {
+          const line = rawLine.trim();
+          if (!line || line.startsWith('#')) continue;
+          const eqIdx = line.indexOf('=');
+          if (eqIdx <= 0) continue;
+          const key = line.substring(0, eqIdx).trim();
+          let val = line.substring(eqIdx + 1).trim();
+          if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+            val = val.slice(1, -1);
+          }
+          if (key && !process.env[key]) {
+            process.env[key] = val;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+}
+loadDotEnv();
+
+let bundledOAuthConfig = {};
+try {
+  const cfgPath = path.join(__dirname, 'google-oauth-config.json');
+  if (fs.existsSync(cfgPath)) {
+    bundledOAuthConfig = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) || {};
+  }
+} catch (_) {}
 
 const GOOGLE_CLIENT_ID = String(
   process.env.NOCTRA_GOOGLE_CLIENT_ID
+  || bundledOAuthConfig.clientId
   || '454232821400-s15b3c0m0bvs2i0dg09p08v7busr4edh.apps.googleusercontent.com'
 ).trim();
-// Desktop OAuth clients require their client secret at the token endpoint. Keep it
-// out of the repository: pass it through the process environment.
-const GOOGLE_CLIENT_SECRET = String(process.env.NOCTRA_GOOGLE_CLIENT_SECRET || '').trim();
+const GOOGLE_CLIENT_SECRET = String(
+  process.env.NOCTRA_GOOGLE_CLIENT_SECRET
+  || bundledOAuthConfig.clientSecret
+  || ''
+).trim();
 const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/youtube.readonly'
 ];

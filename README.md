@@ -93,7 +93,7 @@ made available by the respective services.
 | **Audio tools** | Equalizer, track trimming, tempo, pitch, reverb, and distortion effects |
 | **Listener profile** | XP, ranks, achievements, daily quests, statistics, and banner effects |
 | **Material Design 3** | Accent colors, themes, animated backgrounds, glass panels, and two home layouts |
-| **Integrations** | Discord Rich Presence, Last.fm, and optional Google sign-in for the YouTube library |
+| **Integrations** | Discord Rich Presence, Last.fm, optional Google sign-in for YouTube, and Google Drive backups |
 | **Local-first data** | No telemetry, analytics, or proprietary account server |
 
 ## ♡ Listener profile
@@ -198,8 +198,15 @@ application settings.
 - **Last.fm** — scrobbling support; you can provide your own API keys in
   settings.
 - **Google** — optional sign-in for importing your YouTube playlists and
-  liked videos.
+  liked videos, and for encrypted Google Drive backups (manual or automatic
+  every six hours).
+- **In-app proxy** — route stream extraction, audio, lyrics, and imports
+  through your own HTTP/SOCKS5 proxy in Settings → Advanced.
 - **Plugins** — built-in extension system and support for custom themes.
+
+> Google Drive backup uses the `drive.appdata` scope. Self-built copies can set
+> `NOCTRA_GOOGLE_CLIENT_ID` to a Desktop OAuth client from a Google Cloud
+> project with the Drive API enabled.
 
 ## ◷ Roadmap
 

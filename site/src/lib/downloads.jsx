@@ -12,7 +12,14 @@ import { useToast } from '../lib/toast'
 const ReleasesContext = createContext(null)
 const RELEASE_CACHE = 'noctra:latest-release'
 const DOWNLOADS_KEY = 'noctra:downloads'
-const FALLBACK_RELEASE = { tag: 'v0.1.0', exeUrl: null, size: null, publishedAt: null }
+const FALLBACK_RELEASE = {
+  tag: 'v1.0.1',
+  exeUrl: 'https://github.com/Sqwer2017/noctra/releases/download/v1.0.1/noctra-1.0.1-win-x64.exe',
+  zipUrl: 'https://github.com/Sqwer2017/noctra/releases/download/v1.0.1/noctra-1.0.1-win-x64.zip',
+  size: null,
+  zipSize: null,
+  publishedAt: null,
+}
 
 const DEVICE_ICONS = {
   windows: 'monitor',
@@ -155,10 +162,14 @@ function useLatestRelease() {
       })
       .then((data) => {
         const asset = data.assets?.find((item) => /\.exe$/i.test(item.name) && !/\.blockmap$/i.test(item.name))
+        const zipAsset = data.assets?.find((item) => /\.zip$/i.test(item.name) && /win/i.test(item.name))
+          || data.assets?.find((item) => /\.zip$/i.test(item.name))
         const payload = {
           tag: data.tag_name || FALLBACK_RELEASE.tag,
-          exeUrl: asset?.browser_download_url || null,
+          exeUrl: asset?.browser_download_url || FALLBACK_RELEASE.exeUrl,
+          zipUrl: zipAsset?.browser_download_url || FALLBACK_RELEASE.zipUrl,
           size: asset?.size || null,
+          zipSize: zipAsset?.size || null,
           publishedAt: data.published_at || null,
         }
         setRelease(payload)

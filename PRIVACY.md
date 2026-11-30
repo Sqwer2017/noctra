@@ -44,6 +44,15 @@ Optional integrations:
   account and enable scrobbling.
 - **Google sign-in** is optional and is used to access your YouTube library
   and playlists.
+- **Google Drive backup** is optional. When enabled, Noctra uploads an
+  encrypted account backup to the private `appDataFolder` of your own Google
+  Drive. The backup is not sent to the maintainer. You can choose manual or
+  automatic backups every six hours, and you can delete the backup from your
+  Google Drive at any time.
+- **In-app proxy** is optional. When enabled, supported Noctra requests are
+  routed through the HTTP/SOCKS5 proxy address that you configure. The proxy is
+  not operated by Noctra, and its operator may see connection metadata according
+  to its own privacy policy.
 - **Spotify import** sends the playlist URL to Spotify to read public playlist
   metadata, or reads a Spotify data export you select locally.
 - **Spotify login** uses Spotify's OAuth flow and stores the resulting tokens

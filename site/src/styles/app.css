@@ -2917,3 +2917,83 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.download-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.download-zip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+
+.download-zip-btn:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.win-smartscreen-guide {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  overflow: hidden;
+}
+
+.win-smartscreen-guide summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  list-style: none;
+}
+
+.win-smartscreen-guide summary::-webkit-details-marker {
+  display: none;
+}
+
+.win-smartscreen-guide[open] summary {
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+}
+
+.win-smartscreen-body {
+  padding: 12px 14px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.win-smartscreen-body p {
+  margin: 0 0 8px;
+}
+
+.win-smartscreen-body ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.win-smartscreen-body strong {
+  color: var(--text);
+}

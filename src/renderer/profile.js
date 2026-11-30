@@ -211,6 +211,11 @@
       'stats.activeDay': 'Active day',
       'stats.inactiveDay': 'No activity',
       'stats.new': 'NEW',
+      'stats.view': 'View',
+      'stats.chart.wave': 'Wave',
+      'stats.chart.bars': 'Neon bars',
+      'stats.chart.equalizer': 'Equalizer',
+      'stats.chart.constellation': 'Nodes',
       'quests.title': 'Daily quests',
       'quest.immersion': 'Immersion',
       'quest.collector': 'Collector',
@@ -323,6 +328,11 @@
       'stats.activeDay': 'Активный день',
       'stats.inactiveDay': 'Без активности',
       'stats.new': 'NEW',
+      'stats.view': 'Вид',
+      'stats.chart.wave': 'Волна',
+      'stats.chart.bars': 'Столбцы',
+      'stats.chart.equalizer': 'Эквалайзер',
+      'stats.chart.constellation': 'Точки',
       'quests.title': 'Ежедневные задания',
       'quest.immersion': 'Погружение',
       'quest.collector': 'Коллекционер',
@@ -904,10 +914,150 @@
     return { points, line, area };
   }
 
+  const CHART_STYLE_KEY = 'noctra_profile_chart_style';
+  const CHART_STYLES = ['wave', 'bars', 'equalizer', 'constellation'];
+  let chartPickerOpen = false;
+
+  function getChartStyle() {
+    try {
+      const saved = localStorage.getItem(CHART_STYLE_KEY);
+      if (CHART_STYLES.includes(saved)) return saved;
+    } catch (_) {}
+    return 'wave';
+  }
+
+  function setChartStyle(style) {
+    if (!CHART_STYLES.includes(style)) return;
+    try { localStorage.setItem(CHART_STYLE_KEY, style); } catch (_) {}
+    chartPickerOpen = false;
+    renderStats();
+  }
+
+  function chartPreviewSvg(style) {
+    if (style === 'bars') {
+      return `<svg viewBox="0 0 64 26" aria-hidden="true">
+        <rect x="4" y="15" width="7" height="9" rx="2.5" fill="currentColor" opacity="0.45"/>
+        <rect x="15" y="10" width="7" height="14" rx="2.5" fill="currentColor" opacity="0.65"/>
+        <rect x="26" y="13" width="7" height="11" rx="2.5" fill="currentColor" opacity="0.55"/>
+        <rect x="37" y="5" width="7" height="19" rx="2.5" fill="currentColor" opacity="0.88"/>
+        <rect x="48" y="8" width="7" height="16" rx="2.5" fill="currentColor"/>
+      </svg>`;
+    }
+    if (style === 'equalizer') {
+      return `<svg viewBox="0 0 64 26" aria-hidden="true">
+        <rect x="4" y="19" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.55"/>
+        <rect x="4" y="14" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.8"/>
+        <rect x="16" y="19" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.55"/>
+        <rect x="16" y="14" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.75"/>
+        <rect x="16" y="9" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.95"/>
+        <rect x="28" y="19" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.6"/>
+        <rect x="40" y="19" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.55"/>
+        <rect x="40" y="14" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.75"/>
+        <rect x="40" y="9" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.9"/>
+        <rect x="40" y="4" width="8" height="3.5" rx="1.5" fill="currentColor"/>
+        <rect x="52" y="19" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.55"/>
+        <rect x="52" y="14" width="8" height="3.5" rx="1.5" fill="currentColor" opacity="0.8"/>
+        <rect x="52" y="9" width="8" height="3.5" rx="1.5" fill="currentColor"/>
+      </svg>`;
+    }
+    if (style === 'constellation') {
+      return `<svg viewBox="0 0 64 26" aria-hidden="true">
+        <line x1="4" y1="21" x2="60" y2="21" stroke="currentColor" stroke-opacity="0.16" stroke-dasharray="2 2"/>
+        <line x1="4" y1="12" x2="60" y2="12" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="2 2"/>
+        <polyline points="6,19 19,12 32,16 45,6 58,10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="6" cy="19" r="2.2" fill="currentColor"/>
+        <circle cx="19" cy="12" r="2.2" fill="currentColor"/>
+        <circle cx="32" cy="16" r="2.2" fill="currentColor"/>
+        <circle cx="45" cy="6" r="2.6" fill="currentColor"/>
+        <circle cx="58" cy="10" r="2.6" fill="currentColor"/>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 64 26" aria-hidden="true">
+      <path d="M 4 20 C 12 20, 14 11, 22 13 C 30 15, 34 6, 44 8 C 52 10, 54 5, 60 6 L 60 25 L 4 25 Z" fill="currentColor" opacity="0.22"/>
+      <path d="M 4 20 C 12 20, 14 11, 22 13 C 30 15, 34 6, 44 8 C 52 10, 54 5, 60 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>`;
+  }
+
   function statChartMarkup(key) {
     const series = statSeries(key);
+    const style = getChartStyle();
     const geometry = sparklineGeometry(series, key);
     const gradientId = `rp-spark-grad-${key}`;
+    const total = series.length || 1;
+    const max = key === 'activeDays' ? 7 : Math.max(1, ...series.map((day) => day.value));
+
+    if (style === 'bars') {
+      const gap = 2.6;
+      const barW = Math.max(3, (94 - gap * Math.max(0, total - 1)) / total);
+      const rects = series.map((day, idx) => {
+        const norm = Math.max(0, Math.min(1, day.value / max));
+        const h = Math.max(3.5, norm * 34);
+        const x = 3 + idx * (barW + gap);
+        const y = 40 - h;
+        const op = idx === total - 1 ? 1 : (0.45 + norm * 0.5);
+        return `<rect class="rp-bar-rect${idx === total - 1 ? ' is-last' : ''}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${barW.toFixed(2)}" height="${h.toFixed(2)}" rx="2.4" fill="url(#${gradientId})" opacity="${op.toFixed(2)}"><title>${escapeHtml(statDayTitle(key, day))}</title></rect>`;
+      }).join('');
+      return `<span class="rp-stat-chart is-style-bars">
+        <span class="rp-stat-sparkline" data-rp-spark="${key}">
+          <svg class="rp-sparkline" viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">
+                <stop class="rp-spark-grad-start" offset="0%"></stop>
+                <stop class="rp-spark-grad-end" offset="100%"></stop>
+              </linearGradient>
+            </defs>
+            ${rects}
+          </svg>
+        </span>
+      </span>`;
+    }
+
+    if (style === 'equalizer') {
+      const gap = 2.6;
+      const colW = Math.max(3, (94 - gap * Math.max(0, total - 1)) / total);
+      const maxSegs = 6;
+      const segH = 4.2;
+      const segGap = 1.6;
+      const segs = [];
+      series.forEach((day, idx) => {
+        const norm = Math.max(0, Math.min(1, day.value / max));
+        const count = Math.max(1, Math.round(norm * maxSegs));
+        const x = 3 + idx * (colW + gap);
+        for (let s = 0; s < count; s++) {
+          const y = 39 - (s + 1) * segH - s * segGap;
+          const op = 0.35 + ((s + 1) / maxSegs) * 0.65;
+          segs.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${colW.toFixed(2)}" height="${segH}" rx="1.4" fill="var(--rp-accent, #a78bfa)" opacity="${op.toFixed(2)}"><title>${escapeHtml(statDayTitle(key, day))}</title></rect>`);
+        }
+      });
+      return `<span class="rp-stat-chart is-style-eq">
+        <span class="rp-stat-sparkline" data-rp-spark="${key}">
+          <svg class="rp-sparkline" viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true">
+            ${segs.join('')}
+          </svg>
+        </span>
+      </span>`;
+    }
+
+    if (style === 'constellation') {
+      const polyPts = geometry.points.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+      const nodes = geometry.points.map((point, index) => `
+        <span class="rp-spark-point is-constellation${index === geometry.points.length - 1 ? ' is-last' : ''}"
+          style="left:${point.xPercent.toFixed(2)}%;top:${point.yPercent.toFixed(2)}%"
+          title="${escapeHtml(point.title)}" aria-label="${escapeHtml(point.title)}"></span>
+      `).join('');
+      return `<span class="rp-stat-chart is-style-constellation">
+        <span class="rp-stat-sparkline" data-rp-spark="${key}">
+          <svg class="rp-sparkline" viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="2" y1="12" x2="98" y2="12" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="2 3"/>
+            <line x1="2" y1="26" x2="98" y2="26" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="2 3"/>
+            <line x1="2" y1="38" x2="98" y2="38" stroke="currentColor" stroke-opacity="0.15"/>
+            <polyline class="rp-sparkline-line" vector-effect="non-scaling-stroke" fill="none" points="${polyPts}"></polyline>
+          </svg>
+          ${nodes}
+        </span>
+      </span>`;
+    }
+
     const points = geometry.points.map((point, index) => `
       <span class="rp-spark-point${index === geometry.points.length - 1 ? ' is-last' : ''}"
         style="left:${point.xPercent.toFixed(2)}%;top:${point.yPercent.toFixed(2)}%"
@@ -934,22 +1084,10 @@
   function updateStatChart(key) {
     const wrap = document.querySelector(`[data-rp-spark="${key}"]`);
     if (!wrap) return;
-    const geometry = sparklineGeometry(statSeries(key), key);
-    const line = wrap.querySelector('.rp-sparkline-line');
-    const area = wrap.querySelector('.rp-sparkline-area');
-    if (line) line.setAttribute('d', geometry.line);
-    if (area) area.setAttribute('d', geometry.area);
-
-    const points = wrap.querySelectorAll('.rp-spark-point');
-    geometry.points.forEach((point, index) => {
-      const node = points[index];
-      if (!node) return;
-      node.style.left = `${point.xPercent.toFixed(2)}%`;
-      node.style.top = `${point.yPercent.toFixed(2)}%`;
-      node.title = point.title;
-      node.setAttribute('aria-label', point.title);
-      node.classList.toggle('is-last', index === geometry.points.length - 1);
-    });
+    const chartBox = wrap.closest('.rp-stat-chart');
+    if (chartBox) {
+      chartBox.outerHTML = statChartMarkup(key);
+    }
   }
 
   function renderStreakBadges() {
@@ -1931,9 +2069,24 @@
 
     slot.innerHTML = `
       <div class="rp-card rp-stats-card">
-        <div class="rp-card-head">
+        <div class="rp-card-head rp-stats-head-row">
           <p class="rp-eyebrow">${escapeHtml(t('stats.title'))}</p>
+          <button type="button" class="rp-chart-view-btn${chartPickerOpen ? ' is-open' : ''}" data-rp-action="toggle-chart-picker">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>${escapeHtml(t('stats.view'))}</span>
+            <span class="noctra-new-badge" data-new-ver="1.0.1">NEW</span>
+          </button>
         </div>
+        ${chartPickerOpen ? `
+          <div class="rp-chart-picker">
+            ${CHART_STYLES.map((st) => `
+              <button type="button" class="rp-chart-style-card${getChartStyle() === st ? ' is-active' : ''}" data-rp-action="select-chart-style" data-chart-style="${st}">
+                <span class="rp-chart-style-preview">${chartPreviewSvg(st)}</span>
+                <span class="rp-chart-style-name">${escapeHtml(t(`stats.chart.${st}`))}</span>
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
         <div class="rp-stats-grid">
           ${stats.map((stat) => `
             <button type="button" class="rp-stat ${stat.clickable ? 'is-clickable' : ''}" ${stat.clickable ? 'data-rp-action="open-listening"' : ''}>
@@ -3014,6 +3167,18 @@
 
     if (action === 'edit') {
       openEdit();
+      return;
+    }
+
+    if (action === 'toggle-chart-picker') {
+      chartPickerOpen = !chartPickerOpen;
+      renderStats();
+      return;
+    }
+
+    if (action === 'select-chart-style') {
+      const style = actionNode.getAttribute('data-chart-style');
+      if (style) setChartStyle(style);
       return;
     }
 

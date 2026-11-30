@@ -1,4 +1,4 @@
-name: Build
+name: Build & Release
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows:
@@ -23,8 +23,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build Windows installer
-        run: npm run dist -- --win nsis --x64 --publish never
+      - name: Build Windows installer & publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOCTRA_GOOGLE_CLIENT_ID: ${{ secrets.NOCTRA_GOOGLE_CLIENT_ID }}
+          NOCTRA_GOOGLE_CLIENT_SECRET: ${{ secrets.NOCTRA_GOOGLE_CLIENT_SECRET }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            npm run dist -- --win nsis --x64 --publish always
+          } else {
+            npm run dist -- --win nsis --x64 --publish never
+          }
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

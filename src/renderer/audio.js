@@ -31,6 +31,62 @@
       this.eqHigh = null;
       this.eqBands = [];
 
+      // Karaoke / Vocal Remover nodes
+      this.karaokeIn = null;
+      this.karaokeOut = null;
+
+      // Tube Warmth nodes
+      this.tubeIn = null;
+      this.tubeDry = null;
+      this.tubeWet = null;
+      this.tubeShaper = null;
+      this.tubeWarmShelf = null;
+      this.tubeOut = null;
+
+      // Stereo Widener (Mid/Side) nodes
+      this.wideIn = null;
+      this.wideSideGain = null;
+      this.wideOut = null;
+
+      // Lo-Fi / Tape & Vinyl nodes
+      this.lofiIn = null;
+      this.lofiHP = null;
+      this.lofiLP = null;
+      this.lofiTapeDelay = null;
+      this.lofiWowOsc = null;
+      this.lofiWowDepth = null;
+      this.lofiFlutterOsc = null;
+      this.lofiFlutterDepth = null;
+      this.lofiOut = null;
+      this.vinylBuffer = null;
+      this.rainBuffer = null;
+      this.vinylSource = null;
+      this.rainSource = null;
+      this.vinylGain = null;
+      this.rainGain = null;
+      this.ambientMasterGain = null;
+
+      // Muffled / Club Door ("За стеной") nodes
+      this.muffledIn = null;
+      this.muffledLP1 = null;
+      this.muffledLP2 = null;
+      this.muffledBassRes = null;
+      this.muffledDry = null;
+      this.muffledConv = null;
+      this.muffledWet = null;
+      this.muffledOut = null;
+
+      // 8D Audio (HRTF orbit) nodes
+      this.panner8d = null;
+      this._8dTimer = null;
+      this._8dAngle = 0;
+
+      // Smart Compressor (Volume Normalization)
+      this.smartCompressor = null;
+      this.smartCompMakeup = null;
+      this.smartCompressorEnabled = false;
+
+      this.fxSum = null;
       this.masterGain = null;
       this.analyserNode = null;
       this.normGain = null;
@@ -60,6 +116,15 @@
         distortion: 0,
         volume: 1.0,
         echo: 0,
+        audio8d: false,
+        audio8dSpeed: 0.18,
+        lofi: false,
+        lofiCrackle: 25,
+        lofiRain: 0,
+        muffled: false,
+        stereoWidener: 0,
+        tubeWarmth: 0,
+        karaoke: false,
         eq: { low: 0, mid: 0, high: 0 },
         eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
       };
@@ -67,19 +132,115 @@
       this.volume = 0.85;
     }
 
-
-    _createReverbImpulse(ctx) {
+    _createReverbImpulse(ctx, durationSec = 2.4, decayRate = 0.65, darkFactor = 0.0) {
       const rate = ctx.sampleRate;
-      const len = Math.floor(rate * 0.6);
+      const len = Math.floor(rate * durationSec);
       const impulse = ctx.createBuffer(2, len, rate);
       const left = impulse.getChannelData(0);
       const right = impulse.getChannelData(1);
+      let lpL = 0;
+      let lpR = 0;
+      const damp = darkFactor > 0 ? darkFactor : 0.35;
       for (let i = 0; i < len; i++) {
-        const decay = Math.exp(-i / (rate * 0.15));
-        left[i] = (Math.random() * 2 - 1) * decay;
-        right[i] = (Math.random() * 2 - 1) * decay;
+        const t = i / len;
+        // Smooth early-reflection swell + natural exponential hall tail
+        const env = (i < rate * 0.015 ? i / (rate * 0.015) : 1.0) * Math.exp(-i / (rate * decayRate));
+        const whiteL = (Math.random() * 2 - 1);
+        const whiteR = (Math.random() * 2 - 1);
+        const a = Math.min(0.92, damp + t * 0.45);
+        lpL = lpL * a + whiteL * (1 - a);
+        lpR = lpR * a + whiteR * (1 - a);
+        left[i] = lpL * env * 0.9;
+        right[i] = lpR * env * 0.9;
       }
       return impulse;
+    }
+
+    _createVinylBuffer(ctx) {
+      const rate = ctx.sampleRate;
+      const len = Math.floor(rate * 6);
+      const buf = ctx.createBuffer(2, len, rate);
+      const chL = buf.getChannelData(0);
+      const chR = buf.getChannelData(1);
+      let hissL = 0, hissR = 0;
+      let popEnvL = 0, popEnvR = 0;
+      for (let i = 0; i < len; i++) {
+        // Warm analog tape hiss
+        hissL = hissL * 0.82 + (Math.random() * 2 - 1) * 0.018;
+        hissR = hissR * 0.82 + (Math.random() * 2 - 1) * 0.018;
+        // Sparse vinyl dust crackles & soft pops
+        if (Math.random() < 0.00055) {
+          const amp = (0.14 + Math.random() * 0.32) * (Math.random() < 0.5 ? 1 : -1);
+          popEnvL += amp;
+          popEnvR += amp * (0.4 + Math.random() * 0.6);
+        } else if (Math.random() < 0.00055) {
+          const amp = (0.12 + Math.random() * 0.28) * (Math.random() < 0.5 ? 1 : -1);
+          popEnvR += amp;
+          popEnvL += amp * (0.4 + Math.random() * 0.6);
+        }
+        // Subtle 50Hz/100Hz turntable warmth
+        const rumble = Math.sin((2 * Math.PI * 38 * i) / rate) * 0.008;
+        chL[i] = Math.max(-0.85, Math.min(0.85, hissL + popEnvL + rumble));
+        chR[i] = Math.max(-0.85, Math.min(0.85, hissR + popEnvR + rumble));
+        popEnvL *= 0.84;
+        popEnvR *= 0.84;
+      }
+      // Seamless loop crossfade (last 0.1s into start)
+      const xf = Math.floor(rate * 0.1);
+      for (let i = 0; i < xf; i++) {
+        const w = i / xf;
+        chL[i] = chL[i] * w + chL[len - xf + i] * (1 - w);
+        chR[i] = chR[i] * w + chR[len - xf + i] * (1 - w);
+      }
+      return buf;
+    }
+
+    _createRainBuffer(ctx) {
+      const rate = ctx.sampleRate;
+      const len = Math.floor(rate * 6);
+      const buf = ctx.createBuffer(2, len, rate);
+      const chL = buf.getChannelData(0);
+      const chR = buf.getChannelData(1);
+      // Pink-ish rain noise (Paul Kellet filter) + soft droplets
+      let b0L = 0, b1L = 0, b2L = 0, b3L = 0, b4L = 0, b5L = 0, b6L = 0;
+      let b0R = 0, b1R = 0, b2R = 0, b3R = 0, b4R = 0, b5R = 0, b6R = 0;
+      let dropL = 0, dropR = 0;
+      for (let i = 0; i < len; i++) {
+        const wL = Math.random() * 2 - 1;
+        b0L = 0.99886 * b0L + wL * 0.0555179;
+        b1L = 0.99332 * b1L + wL * 0.0750759;
+        b2L = 0.96900 * b2L + wL * 0.1538520;
+        b3L = 0.86650 * b3L + wL * 0.3104856;
+        b4L = 0.55000 * b4L + wL * 0.5329522;
+        b5L = -0.7616 * b5L - wL * 0.0168980;
+        const pinkL = (b0L + b1L + b2L + b3L + b4L + b5L + b6L + wL * 0.5362) * 0.035;
+        b6L = wL * 0.115926;
+
+        const wR = Math.random() * 2 - 1;
+        b0R = 0.99886 * b0R + wR * 0.0555179;
+        b1R = 0.99332 * b1R + wR * 0.0750759;
+        b2R = 0.96900 * b2R + wR * 0.1538520;
+        b3R = 0.86650 * b3R + wR * 0.3104856;
+        b4R = 0.55000 * b4R + wR * 0.5329522;
+        b5R = -0.7616 * b5R - wR * 0.0168980;
+        const pinkR = (b0R + b1R + b2R + b3R + b4R + b5R + b6R + wR * 0.5362) * 0.035;
+        b6R = wR * 0.115926;
+
+        if (Math.random() < 0.0012) dropL += (Math.random() * 2 - 1) * 0.12;
+        if (Math.random() < 0.0012) dropR += (Math.random() * 2 - 1) * 0.12;
+
+        chL[i] = Math.max(-0.85, Math.min(0.85, pinkL + dropL));
+        chR[i] = Math.max(-0.85, Math.min(0.85, pinkR + dropR));
+        dropL *= 0.92;
+        dropR *= 0.92;
+      }
+      const xf = Math.floor(rate * 0.15);
+      for (let i = 0; i < xf; i++) {
+        const w = i / xf;
+        chL[i] = chL[i] * w + chL[len - xf + i] * (1 - w);
+        chR[i] = chR[i] * w + chR[len - xf + i] * (1 - w);
+      }
+      return buf;
     }
 
     _makeDistortionCurve(amount = 0) {
@@ -100,7 +261,7 @@
     _makeHarmonicCurve(amount = 0) {
       const n = 256;
       const curve = new Float32Array(n);
-      const k = amount * 0.02;
+      const k = amount * 0.04;
       for (let i = 0; i < n; i++) {
         const x = (i * 2) / n - 1;
         curve[i] = x - k * Math.pow(x, 3);
@@ -108,6 +269,19 @@
       return curve;
     }
 
+    _makeTubeCurve(amount = 0) {
+      const n = 1024;
+      const curve = new Float32Array(n);
+      const drive = 1 + (amount / 100) * 3.8;
+      const asym = (amount / 100) * 0.14; // warm even-order 2nd harmonic asymmetry
+      const norm = Math.tanh(drive) || 1;
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / (n - 1) - 1;
+        const shaped = Math.tanh((x + asym * x * x) * drive) / norm;
+        curve[i] = Math.max(-1, Math.min(1, shaped));
+      }
+      return curve;
+    }
 
     init(audioElement) {
       if (!audioElement) return;
@@ -123,9 +297,20 @@
 
       if (this._attachedElement !== audioElement) {
         this._attachedElement = audioElement;
-        audioElement.addEventListener('play', () => this.resumeAudioContext());
-        audioElement.addEventListener('pause', () => this.suspendAudioContextDebounced(5000));
-        audioElement.addEventListener('ended', () => this.suspendAudioContextDebounced(5000));
+        audioElement.addEventListener('play', () => {
+          this.resumeAudioContext();
+          this._syncDynamicEffects();
+        });
+        audioElement.addEventListener('pause', () => {
+          this._stopAmbientNoise(true);
+          this._stop8dLoop();
+          this.suspendAudioContextDebounced(5000);
+        });
+        audioElement.addEventListener('ended', () => {
+          this._stopAmbientNoise(true);
+          this._stop8dLoop();
+          this.suspendAudioContextDebounced(5000);
+        });
       }
 
       if (!this.graphInitialized) {
@@ -139,74 +324,32 @@
 
           this.hqBass = this.ctx.createBiquadFilter();
           this.hqBass.type = 'lowshelf';
-          this.hqBass.frequency.value = 80;
+          this.hqBass.frequency.value = 90;
 
           this.hqVocal = this.ctx.createBiquadFilter();
           this.hqVocal.type = 'peaking';
-          this.hqVocal.frequency.value = 2500;
-          this.hqVocal.Q.value = 1.2;
+          this.hqVocal.frequency.value = 2600;
+          this.hqVocal.Q.value = 1.0;
 
           this.hqAir = this.ctx.createBiquadFilter();
           this.hqAir.type = 'highshelf';
-          this.hqAir.frequency.value = 9000;
+          this.hqAir.frequency.value = 8500;
 
           this.hqSaturation = this.ctx.createWaveShaper();
           this.hqSaturation.oversample = '2x';
 
           this.hqLimiter = this.ctx.createDynamicsCompressor();
-          this.hqLimiter.threshold.value = -1;
-          this.hqLimiter.knee.value = 0;
+          this.hqLimiter.threshold.value = -1.5;
+          this.hqLimiter.knee.value = 2;
           this.hqLimiter.ratio.value = 20;
-          this.hqLimiter.attack.value = 0.005;
-          this.hqLimiter.release.value = 0.05;
+          this.hqLimiter.attack.value = 0.004;
+          this.hqLimiter.release.value = 0.06;
 
-          this.hqInput.connect(this.hqCompressor);
-          this.hqCompressor.connect(this.hqBass);
+          // Permanent internal sub-chains for HQ tone filters
           this.hqBass.connect(this.hqVocal);
           this.hqVocal.connect(this.hqAir);
-          this.hqAir.connect(this.hqSaturation);
-          this.hqSaturation.connect(this.hqLimiter);
 
-          this.dryGain = this.ctx.createGain();
-          this.dryGain.gain.value = 1.0;
-
-          this.distortionNode = this.ctx.createWaveShaper();
-          this.distortionNode.oversample = 'none';
-          this.distortionNode.curve = this._makeDistortionCurve(0);
-          this.distortionGain = this.ctx.createGain();
-          this.distortionGain.gain.value = 0.0;
-
-          this.delayNode = this.ctx.createDelay(1.0);
-          this.delayNode.delayTime.value = 0.3;
-          this.delayFeedback = this.ctx.createGain();
-          this.delayFeedback.gain.value = 0.35;
-          this.delayGain = this.ctx.createGain();
-          this.delayGain.gain.value = 0.0;
-          this.delayNode.connect(this.delayFeedback);
-          this.delayFeedback.connect(this.delayNode);
-          this.delayNode.connect(this.delayGain);
-
-          this.convolverNode = this.ctx.createConvolver();
-          this.convolverNode.buffer = this._createReverbImpulse(this.ctx);
-          this.reverbGain = this.ctx.createGain();
-          this.reverbGain.gain.value = 0.0;
-
-          this.masterGain = this.ctx.createGain();
-          this.analyserNode = this.ctx.createAnalyser();
-          this.analyserNode.fftSize = 128;
-          this.analyserNode.smoothingTimeConstant = 0.8;
-
-          this.normGain = this.ctx.createGain();
-          this.normLimiter = this.ctx.createDynamicsCompressor();
-          this.normLimiter.threshold.value = -2;
-          this.normLimiter.knee.value = 0;
-          this.normLimiter.ratio.value = 20;
-          this.normLimiter.attack.value = 0.003;
-          this.normLimiter.release.value = 0.1;
-          this.levelAnalyser = this.ctx.createAnalyser();
-          this.levelAnalyser.fftSize = 2048;
-          this.levelBuf = new Float32Array(this.levelAnalyser.fftSize);
-
+          // --- EQ Stage ---
           this.eqLow = this.ctx.createBiquadFilter();
           this.eqLow.type = 'lowshelf';
           this.eqLow.frequency.value = 200;
@@ -234,15 +377,258 @@
             this.eqBands[i].connect(this.eqBands[i + 1]);
           }
 
+          // --- Karaoke / Vocal Remover (Center Cancellation + Bass Preservation) ---
+          this.karaokeIn = this.ctx.createGain();
+          this.karaokeOut = this.ctx.createGain();
+          const kSplit = this.ctx.createChannelSplitter(2);
+          const kInvR = this.ctx.createGain();
+          kInvR.gain.value = -1.0;
+          const kSideSum = this.ctx.createGain();
+          kSideSum.gain.value = 0.85;
+          const kSideHP = this.ctx.createBiquadFilter();
+          kSideHP.type = 'highpass';
+          kSideHP.frequency.value = 165;
+          kSideHP.Q.value = 0.7;
+
+          const kMonoSum = this.ctx.createGain();
+          kMonoSum.gain.value = 0.5;
+          const kBassLP = this.ctx.createBiquadFilter();
+          kBassLP.type = 'lowpass';
+          kBassLP.frequency.value = 165;
+          kBassLP.Q.value = 0.7;
+
+          const kMerge = this.ctx.createChannelMerger(2);
+          this.karaokeIn.connect(kSplit);
+          // L - R highpassed (removes centered lead vocal)
+          kSplit.connect(kSideSum, 0);
+          kSplit.connect(kInvR, 1);
+          kInvR.connect(kSideSum);
+          kSideSum.connect(kSideHP);
+          kSideHP.connect(kMerge, 0, 0);
+          kSideHP.connect(kMerge, 0, 1);
+          // (L + R)/2 lowpassed (preserves kick & bass punch)
+          kSplit.connect(kMonoSum, 0);
+          kSplit.connect(kMonoSum, 1);
+          kMonoSum.connect(kBassLP);
+          kBassLP.connect(kMerge, 0, 0);
+          kBassLP.connect(kMerge, 0, 1);
+          kMerge.connect(this.karaokeOut);
+
+          // --- Tube Warmth (Asymmetric Even-Harmonic Saturation) ---
+          this.tubeIn = this.ctx.createGain();
+          this.tubeDry = this.ctx.createGain();
+          this.tubeDry.gain.value = 1.0;
+          this.tubeWet = this.ctx.createGain();
+          this.tubeWet.gain.value = 0.0;
+          this.tubeShaper = this.ctx.createWaveShaper();
+          this.tubeShaper.oversample = '2x';
+          this.tubeShaper.curve = this._makeTubeCurve(0);
+          this.tubeWarmShelf = this.ctx.createBiquadFilter();
+          this.tubeWarmShelf.type = 'lowshelf';
+          this.tubeWarmShelf.frequency.value = 140;
+          this.tubeWarmShelf.gain.value = 0;
+          this.tubeOut = this.ctx.createGain();
+
+          this.tubeIn.connect(this.tubeDry);
+          this.tubeDry.connect(this.tubeOut);
+          this.tubeIn.connect(this.tubeWarmShelf);
+          this.tubeWarmShelf.connect(this.tubeShaper);
+          this.tubeShaper.connect(this.tubeWet);
+          this.tubeWet.connect(this.tubeOut);
+
+          // --- Stereo Widener (True Mid/Side Matrix) ---
+          this.wideIn = this.ctx.createGain();
+          this.wideOut = this.ctx.createGain();
+          const wSplit = this.ctx.createChannelSplitter(2);
+          const wMerge = this.ctx.createChannelMerger(2);
+          const wMidL = this.ctx.createGain(); wMidL.gain.value = 0.5;
+          const wMidR = this.ctx.createGain(); wMidR.gain.value = 0.5;
+          const wMidBus = this.ctx.createGain(); wMidBus.gain.value = 1.0;
+          const wSideL = this.ctx.createGain(); wSideL.gain.value = 0.5;
+          const wSideR = this.ctx.createGain(); wSideR.gain.value = -0.5;
+          this.wideSideGain = this.ctx.createGain(); this.wideSideGain.gain.value = 1.0;
+          const wSideInv = this.ctx.createGain(); wSideInv.gain.value = -1.0;
+
+          this.wideIn.connect(wSplit);
+          wSplit.connect(wMidL, 0);
+          wSplit.connect(wMidR, 1);
+          wMidL.connect(wMidBus);
+          wMidR.connect(wMidBus);
+
+          wSplit.connect(wSideL, 0);
+          wSplit.connect(wSideR, 1);
+          wSideL.connect(this.wideSideGain);
+          wSideR.connect(this.wideSideGain);
+          this.wideSideGain.connect(wSideInv);
+
+          // L_out = Mid + Side, R_out = Mid - Side
+          wMidBus.connect(wMerge, 0, 0);
+          this.wideSideGain.connect(wMerge, 0, 0);
+          wMidBus.connect(wMerge, 0, 1);
+          wSideInv.connect(wMerge, 0, 1);
+          wMerge.connect(this.wideOut);
+
+          // --- Lo-Fi / Tape & Vinyl (Bandpass + Wow & Flutter) ---
+          this.lofiIn = this.ctx.createGain();
+          this.lofiHP = this.ctx.createBiquadFilter();
+          this.lofiHP.type = 'highpass';
+          this.lofiHP.frequency.value = 180;
+          this.lofiHP.Q.value = 0.65;
+
+          this.lofiLP = this.ctx.createBiquadFilter();
+          this.lofiLP.type = 'lowpass';
+          this.lofiLP.frequency.value = 3400;
+          this.lofiLP.Q.value = 0.85;
+
+          this.lofiTapeDelay = this.ctx.createDelay(0.1);
+          this.lofiTapeDelay.delayTime.value = 0.012;
+
+          this.lofiWowOsc = this.ctx.createOscillator();
+          this.lofiWowOsc.type = 'sine';
+          this.lofiWowOsc.frequency.value = 0.55;
+          this.lofiWowDepth = this.ctx.createGain();
+          this.lofiWowDepth.gain.value = 0.0018;
+          this.lofiWowOsc.connect(this.lofiWowDepth);
+          this.lofiWowDepth.connect(this.lofiTapeDelay.delayTime);
+          this.lofiWowOsc.start();
+
+          this.lofiFlutterOsc = this.ctx.createOscillator();
+          this.lofiFlutterOsc.type = 'sine';
+          this.lofiFlutterOsc.frequency.value = 4.3;
+          this.lofiFlutterDepth = this.ctx.createGain();
+          this.lofiFlutterDepth.gain.value = 0.00035;
+          this.lofiFlutterOsc.connect(this.lofiFlutterDepth);
+          this.lofiFlutterDepth.connect(this.lofiTapeDelay.delayTime);
+          this.lofiFlutterOsc.start();
+
+          this.lofiOut = this.ctx.createGain();
+          this.lofiIn.connect(this.lofiHP);
+          this.lofiHP.connect(this.lofiLP);
+          this.lofiLP.connect(this.lofiTapeDelay);
+          this.lofiTapeDelay.connect(this.lofiOut);
+
+          // Ambient noise bus (Vinyl Crackle + Rain) -> connected to masterGain
+          this.vinylGain = this.ctx.createGain();
+          this.vinylGain.gain.value = 0;
+          this.rainGain = this.ctx.createGain();
+          this.rainGain.gain.value = 0;
+          this.ambientMasterGain = this.ctx.createGain();
+          this.ambientMasterGain.gain.value = 0;
+          this.vinylGain.connect(this.ambientMasterGain);
+          this.rainGain.connect(this.ambientMasterGain);
+
+          // --- Muffled / Club Door ("За стеной") ---
+          this.muffledIn = this.ctx.createGain();
+          this.muffledLP1 = this.ctx.createBiquadFilter();
+          this.muffledLP1.type = 'lowpass';
+          this.muffledLP1.frequency.value = 480;
+          this.muffledLP1.Q.value = 0.75;
+          this.muffledLP2 = this.ctx.createBiquadFilter();
+          this.muffledLP2.type = 'lowpass';
+          this.muffledLP2.frequency.value = 540;
+          this.muffledLP2.Q.value = 0.7;
+          this.muffledBassRes = this.ctx.createBiquadFilter();
+          this.muffledBassRes.type = 'peaking';
+          this.muffledBassRes.frequency.value = 95;
+          this.muffledBassRes.Q.value = 1.2;
+          this.muffledBassRes.gain.value = 3.5;
+
+          this.muffledDry = this.ctx.createGain();
+          this.muffledDry.gain.value = 0.82;
+          this.muffledConv = this.ctx.createConvolver();
+          this.muffledConv.buffer = this._createReverbImpulse(this.ctx, 1.8, 0.55, 0.78);
+          this.muffledWet = this.ctx.createGain();
+          this.muffledWet.gain.value = 0.55;
+          this.muffledOut = this.ctx.createGain();
+
+          this.muffledIn.connect(this.muffledLP1);
+          this.muffledLP1.connect(this.muffledLP2);
+          this.muffledLP2.connect(this.muffledBassRes);
+          this.muffledBassRes.connect(this.muffledDry);
+          this.muffledDry.connect(this.muffledOut);
+          this.muffledBassRes.connect(this.muffledConv);
+          this.muffledConv.connect(this.muffledWet);
+          this.muffledWet.connect(this.muffledOut);
+
+          // --- Send/Return FX Stage ---
+          this.dryGain = this.ctx.createGain();
+          this.dryGain.gain.value = 1.0;
+
+          this.distortionNode = this.ctx.createWaveShaper();
+          this.distortionNode.oversample = 'none';
+          this.distortionNode.curve = this._makeDistortionCurve(0);
+          this.distortionGain = this.ctx.createGain();
+          this.distortionGain.gain.value = 0.0;
+
+          this.delayNode = this.ctx.createDelay(1.0);
+          this.delayNode.delayTime.value = 0.3;
+          this.delayFeedback = this.ctx.createGain();
+          this.delayFeedback.gain.value = 0.35;
+          this.delayGain = this.ctx.createGain();
+          this.delayGain.gain.value = 0.0;
+          this.delayNode.connect(this.delayFeedback);
+          this.delayFeedback.connect(this.delayNode);
+          this.delayNode.connect(this.delayGain);
+
+          this.convolverNode = this.ctx.createConvolver();
+          this.convolverNode.buffer = this._createReverbImpulse(this.ctx, 2.4, 0.68, 0.32);
+          this.reverbGain = this.ctx.createGain();
+          this.reverbGain.gain.value = 0.0;
+
+          this.fxSum = this.ctx.createGain();
+
+          // --- 8D Audio HRTF Panner ---
+          this.panner8d = this.ctx.createPanner();
+          this.panner8d.panningModel = 'HRTF';
+          this.panner8d.distanceModel = 'inverse';
+          this.panner8d.refDistance = 1;
+          this.panner8d.maxDistance = 10;
+          this.panner8d.rolloffFactor = 0.6;
+          this.panner8d.coneInnerAngle = 360;
+          this.panner8d.coneOuterAngle = 360;
+          this.panner8d.positionX.value = 0;
+          this.panner8d.positionY.value = 0;
+          this.panner8d.positionZ.value = -1.6;
+
+          this.masterGain = this.ctx.createGain();
+          this.ambientMasterGain.connect(this.masterGain);
+
+          this.analyserNode = this.ctx.createAnalyser();
+          this.analyserNode.fftSize = 128;
+          this.analyserNode.smoothingTimeConstant = 0.8;
+
+          // --- Smart Compressor + Normalize ---
+          this.normGain = this.ctx.createGain();
+          this.smartCompressor = this.ctx.createDynamicsCompressor();
+          this.smartCompressor.threshold.value = -20;
+          this.smartCompressor.knee.value = 18;
+          this.smartCompressor.ratio.value = 4.0;
+          this.smartCompressor.attack.value = 0.008;
+          this.smartCompressor.release.value = 0.22;
+          this.smartCompMakeup = this.ctx.createGain();
+          this.smartCompMakeup.gain.value = 1.28; // +2.1 dB gentle makeup for compressed dynamics
+
+          this.normLimiter = this.ctx.createDynamicsCompressor();
+          this.normLimiter.threshold.value = -1.5;
+          this.normLimiter.knee.value = 1;
+          this.normLimiter.ratio.value = 20;
+          this.normLimiter.attack.value = 0.003;
+          this.normLimiter.release.value = 0.09;
+
+          this.levelAnalyser = this.ctx.createAnalyser();
+          this.levelAnalyser.fftSize = 2048;
+          this.levelBuf = new Float32Array(this.levelAnalyser.fftSize);
+
           this.bus = this.ctx.createGain();
           this.fadeGain = this.ctx.createGain();
           this.fadeGain.gain.value = 1.0;
-          this.masterGain.connect(this.normGain);
-          this.normGain.connect(this.normLimiter);
+
           this.normLimiter.connect(this.analyserNode);
           this.analyserNode.connect(this.fadeGain);
           this.fadeGain.connect(this.ctx.destination);
-          this.eqHigh.connect(this.levelAnalyser);
+
+          // Always measure level from pre-master bus (even when EQ is off!)
+          this.bus.connect(this.levelAnalyser);
 
           this.graphInitialized = true;
           this._updateRouting();
@@ -252,15 +638,20 @@
       }
 
       this.applySettings();
+      this._syncDynamicEffects();
       if (audioElement.paused) this.suspendAudioContextDebounced(5000);
     }
-
 
     _isEqActive() {
       const s = this.audioSettings;
       if (s.eq && (s.eq.low !== 0 || s.eq.mid !== 0 || s.eq.high !== 0)) return true;
       if (Array.isArray(s.eqBands) && s.eqBands.some(v => v !== 0)) return true;
       return false;
+    }
+
+    _isToneShaperActive() {
+      const h = this.hqSettings || {};
+      return (h.bass || 0) !== 0 || (h.vocal || 0) !== 0 || (h.air || 0) !== 0;
     }
 
     _updateRouting() {
@@ -272,65 +663,274 @@
       const isEchoOn = (s.echo || 0) > 0;
       const isDistortionOn = (s.distortion || 0) > 0;
       const isHqOn = !!this.hqEnabled;
+      const isToneOn = this._isToneShaperActive();
+      const isKaraokeOn = !!s.karaoke;
+      const isTubeOn = (s.tubeWarmth || 0) > 0;
+      const isWideOn = (s.stereoWidener || 0) > 0 && !isKaraokeOn;
+      const isLofiOn = !!s.lofi;
+      const isMuffledOn = !!s.muffled;
+      const is8dOn = !!s.audio8d;
+      const isSmartCompOn = !!this.smartCompressorEnabled;
 
-      const stateKey = `${isHqOn}_${isEqOn}_${isReverbOn}_${isEchoOn}_${isDistortionOn}`;
+      const stateKey = [
+        isHqOn, isToneOn, isEqOn, isKaraokeOn, isTubeOn, isWideOn,
+        isLofiOn, isMuffledOn, isReverbOn, isEchoOn, isDistortionOn,
+        is8dOn, isSmartCompOn
+      ].join('_');
+
       if (this._routingState === stateKey) {
         this._applyHqParams();
         return;
       }
       this._routingState = stateKey;
 
-      try {
-        this.mediaSource.disconnect();
-        this.stdInput.disconnect();
-        this.hqLimiter.disconnect();
-        this.bus.disconnect();
-        this.dryGain.disconnect();
-        if (this.eqBands && this.eqBands.length) {
-          this.eqBands[this.eqBands.length - 1].disconnect();
+      // Disconnect dynamic links cleanly (keep fixed internal sub-chains intact)
+      const toDisconnect = [
+        this.mediaSource, this.stdInput, this.hqInput, this.hqCompressor,
+        this.hqAir, this.hqSaturation, this.hqLimiter,
+        this.eqBands && this.eqBands.length ? this.eqBands[this.eqBands.length - 1] : null,
+        this.karaokeOut, this.tubeOut, this.wideOut, this.lofiOut, this.muffledOut,
+        this.bus, this.dryGain, this.distortionNode, this.distortionGain,
+        this.delayGain, this.convolverNode, this.reverbGain,
+        this.fxSum, this.panner8d, this.masterGain, this.normGain,
+        this.smartCompressor, this.smartCompMakeup
+      ];
+      for (const n of toDisconnect) {
+        if (n) {
+          try { n.disconnect(); } catch (_) {}
         }
-        this.distortionNode.disconnect();
-        this.distortionGain.disconnect();
-        this.delayGain.disconnect();
-        this.convolverNode.disconnect();
-        this.reverbGain.disconnect();
-      } catch (e) {}
+      }
 
-      const inputNode = isHqOn ? this.hqLimiter : this.stdInput;
+      // 1. Input -> HQ / Tone Shaper stage
+      let tail = null;
       if (isHqOn) {
         this.mediaSource.connect(this.hqInput);
+        this.hqInput.connect(this.hqCompressor);
+        this.hqCompressor.connect(this.hqBass);
+        this.hqAir.connect(this.hqSaturation);
+        this.hqSaturation.connect(this.hqLimiter);
+        tail = this.hqLimiter;
+      } else if (isToneOn) {
+        // Even with HQ switch off, Bass Depth / Vocal Clarity / High-End Air still work!
+        this.mediaSource.connect(this.stdInput);
+        this.stdInput.connect(this.hqBass);
+        this.hqAir.connect(this.hqLimiter);
+        tail = this.hqLimiter;
       } else {
         this.mediaSource.connect(this.stdInput);
+        tail = this.stdInput;
       }
 
+      // 2. EQ stage
       if (isEqOn) {
-        inputNode.connect(this.eqLow);
-        this.eqBands[this.eqBands.length - 1].connect(this.bus);
-      } else {
-        inputNode.connect(this.bus);
+        tail.connect(this.eqLow);
+        tail = this.eqBands[this.eqBands.length - 1];
       }
 
+      // 3. Karaoke / Vocal Remover
+      if (isKaraokeOn) {
+        tail.connect(this.karaokeIn);
+        tail = this.karaokeOut;
+      }
+
+      // 4. Tube Warmth
+      if (isTubeOn) {
+        tail.connect(this.tubeIn);
+        tail = this.tubeOut;
+      }
+
+      // 5. Stereo Widener
+      if (isWideOn) {
+        tail.connect(this.wideIn);
+        tail = this.wideOut;
+      }
+
+      // 6. Lo-Fi / Tape & Vinyl
+      if (isLofiOn) {
+        tail.connect(this.lofiIn);
+        tail = this.lofiOut;
+      }
+
+      // 7. Muffled / Club Door ("За стеной")
+      if (isMuffledOn) {
+        tail.connect(this.muffledIn);
+        tail = this.muffledOut;
+      }
+
+      // 8. Connect to FX bus + level analyser
+      tail.connect(this.bus);
+      this.bus.connect(this.levelAnalyser);
+
+      // 9. Parallel Send/Return FX -> fxSum
       this.bus.connect(this.dryGain);
-      this.dryGain.connect(this.masterGain);
+      this.dryGain.connect(this.fxSum);
 
       if (isDistortionOn) {
         this.bus.connect(this.distortionNode);
         this.distortionNode.connect(this.distortionGain);
-        this.distortionGain.connect(this.masterGain);
+        this.distortionGain.connect(this.fxSum);
       }
 
       if (isEchoOn) {
         this.bus.connect(this.delayNode);
-        this.delayGain.connect(this.masterGain);
+        this.delayGain.connect(this.fxSum);
       }
 
       if (isReverbOn) {
         this.bus.connect(this.convolverNode);
         this.convolverNode.connect(this.reverbGain);
-        this.reverbGain.connect(this.masterGain);
+        this.reverbGain.connect(this.fxSum);
+      }
+
+      // 10. 8D Audio Spatial Panner -> masterGain
+      if (is8dOn && this.panner8d) {
+        this.fxSum.connect(this.panner8d);
+        this.panner8d.connect(this.masterGain);
+      } else {
+        this.fxSum.connect(this.masterGain);
+      }
+
+      // 11. Master -> Normalize -> Smart Compressor -> Limiter -> Analyser -> Fade -> Destination
+      this.masterGain.connect(this.normGain);
+      if (isSmartCompOn && this.smartCompressor && this.smartCompMakeup) {
+        this.normGain.connect(this.smartCompressor);
+        this.smartCompressor.connect(this.smartCompMakeup);
+        this.smartCompMakeup.connect(this.normLimiter);
+      } else {
+        this.normGain.connect(this.normLimiter);
       }
 
       this._applyHqParams();
+    }
+
+    _syncDynamicEffects() {
+      if (!this.graphInitialized || !this.ctx) return;
+      const isPlaying = this._attachedElement ? !this._attachedElement.paused : false;
+      const s = this.audioSettings;
+
+      // 8D Audio rotation timer
+      if (s.audio8d && isPlaying) {
+        this._start8dLoop();
+      } else {
+        this._stop8dLoop();
+      }
+
+      // Lo-Fi procedural Vinyl Crackle & Rain ambience
+      const wantNoise = !!s.lofi && isPlaying && ((s.lofiCrackle || 0) > 0 || (s.lofiRain || 0) > 0);
+      if (wantNoise) {
+        this._startAmbientNoise();
+      } else {
+        this._stopAmbientNoise(true);
+      }
+    }
+
+    _start8dLoop() {
+      if (this._8dTimer || !this.panner8d || !this.ctx) return;
+      const tickMs = 33;
+      this._8dTimer = setInterval(() => {
+        if (!this.ctx || !this.panner8d || !this.audioSettings.audio8d) {
+          this._stop8dLoop();
+          return;
+        }
+        if (this._attachedElement && this._attachedElement.paused) {
+          this._stop8dLoop();
+          return;
+        }
+        const hz = Math.max(0.05, Math.min(0.8, Number(this.audioSettings.audio8dSpeed) || 0.18));
+        this._8dAngle = (this._8dAngle + (2 * Math.PI * hz * (tickMs / 1000))) % (2 * Math.PI);
+        const radius = 2.2;
+        const x = Math.sin(this._8dAngle) * radius;
+        const z = -Math.cos(this._8dAngle) * radius;
+        const ct = this.ctx.currentTime;
+        try {
+          this.panner8d.positionX.setTargetAtTime(x, ct, 0.04);
+          this.panner8d.positionZ.setTargetAtTime(z, ct, 0.04);
+        } catch (_) {}
+      }, tickMs);
+    }
+
+    _stop8dLoop() {
+      if (this._8dTimer) {
+        clearInterval(this._8dTimer);
+        this._8dTimer = null;
+      }
+    }
+
+    _startAmbientNoise() {
+      if (!this.ctx || !this.ambientMasterGain) return;
+      const s = this.audioSettings;
+      const crackleAmt = Math.max(0, Math.min(100, Number(s.lofiCrackle) || 0)) / 100;
+      const rainAmt = Math.max(0, Math.min(100, Number(s.lofiRain) || 0)) / 100;
+      const ct = this.ctx.currentTime;
+
+      if (crackleAmt > 0 && !this.vinylSource) {
+        try {
+          if (!this.vinylBuffer) this.vinylBuffer = this._createVinylBuffer(this.ctx);
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.vinylBuffer;
+          src.loop = true;
+          src.connect(this.vinylGain);
+          src.start(0);
+          this.vinylSource = src;
+        } catch (_) {}
+      } else if (crackleAmt <= 0 && this.vinylSource) {
+        try { this.vinylSource.stop(); this.vinylSource.disconnect(); } catch (_) {}
+        this.vinylSource = null;
+      }
+
+      if (rainAmt > 0 && !this.rainSource) {
+        try {
+          if (!this.rainBuffer) this.rainBuffer = this._createRainBuffer(this.ctx);
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.rainBuffer;
+          src.loop = true;
+          src.connect(this.rainGain);
+          src.start(0);
+          this.rainSource = src;
+        } catch (_) {}
+      } else if (rainAmt <= 0 && this.rainSource) {
+        try { this.rainSource.stop(); this.rainSource.disconnect(); } catch (_) {}
+        this.rainSource = null;
+      }
+
+      try {
+        this.vinylGain.gain.setTargetAtTime(crackleAmt * 0.45, ct, 0.06);
+        this.rainGain.gain.setTargetAtTime(rainAmt * 0.55, ct, 0.06);
+        this.ambientMasterGain.gain.setTargetAtTime(1.0, ct, 0.08);
+      } catch (_) {}
+    }
+
+    _stopAmbientNoise(smooth = false) {
+      if (!this.ctx || !this.ambientMasterGain) return;
+      const ct = this.ctx.currentTime;
+      try {
+        if (smooth) {
+          this.ambientMasterGain.gain.setTargetAtTime(0, ct, 0.04);
+        } else {
+          this.ambientMasterGain.gain.setValueAtTime(0, ct);
+        }
+      } catch (_) {}
+
+      const stopSources = () => {
+        if (this.vinylSource) {
+          try { this.vinylSource.stop(); this.vinylSource.disconnect(); } catch (_) {}
+          this.vinylSource = null;
+        }
+        if (this.rainSource) {
+          try { this.rainSource.stop(); this.rainSource.disconnect(); } catch (_) {}
+          this.rainSource = null;
+        }
+      };
+
+      if (smooth) {
+        setTimeout(() => {
+          const isPlaying = this._attachedElement ? !this._attachedElement.paused : false;
+          const wantNoise = !!this.audioSettings.lofi && isPlaying && ((this.audioSettings.lofiCrackle || 0) > 0 || (this.audioSettings.lofiRain || 0) > 0);
+          if (!wantNoise) stopSources();
+        }, 160);
+      } else {
+        stopSources();
+      }
     }
 
     flushEffects() {
@@ -356,7 +956,7 @@
             this.convolverNode.disconnect();
           } catch (e) {}
           this.convolverNode = this.ctx.createConvolver();
-          this.convolverNode.buffer = this._createReverbImpulse(this.ctx);
+          this.convolverNode.buffer = this._createReverbImpulse(this.ctx, 2.4, 0.68, 0.32);
           if (this.reverbGain) this.convolverNode.connect(this.reverbGain);
         }
         this._routingState = null;
@@ -364,9 +964,8 @@
       } catch (e) {}
     }
 
-
     setHqEnabled(enabled) {
-      this.hqEnabled = enabled;
+      this.hqEnabled = !!enabled;
       if (this.graphInitialized) {
         this._updateRouting();
         this._applyHqParams();
@@ -375,55 +974,65 @@
 
     setHqSettings(settings) {
       Object.assign(this.hqSettings, settings);
-      if (this.graphInitialized) this._applyHqParams();
+      if (this.graphInitialized) {
+        this._updateRouting();
+        this._applyHqParams();
+      }
+    }
+
+    setSmartCompressorEnabled(enabled) {
+      this.smartCompressorEnabled = !!enabled;
+      if (this.graphInitialized) {
+        this._updateRouting();
+      }
     }
 
     _applyHqParams() {
-      if (!this.hqCompressor) return;
-
-      if (!this.hqEnabled) {
-        const ctx = this.ctx;
-        if (ctx) {
-          if (this.hqBass) this.hqBass.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
-          if (this.hqVocal) this.hqVocal.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
-          if (this.hqAir) this.hqAir.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
-        }
-        return;
-      }
+      if (!this.hqBass || !this.hqVocal || !this.hqAir || !this.ctx) return;
+      const ct = this.ctx.currentTime;
 
       let baseBass = 0, baseVocal = 0, baseAir = 0;
       let satAmount = 0;
 
-      this.hqCompressor.threshold.value = -12;
-      this.hqCompressor.knee.value = 10;
-      this.hqCompressor.ratio.value = 1.5;
-      this.hqCompressor.attack.value = 0.01;
-      this.hqCompressor.release.value = 0.1;
+      if (this.hqEnabled && this.hqCompressor) {
+        this.hqCompressor.threshold.setTargetAtTime(-14, ct, 0.03);
+        this.hqCompressor.knee.setTargetAtTime(12, ct, 0.03);
+        this.hqCompressor.ratio.setTargetAtTime(1.8, ct, 0.03);
+        this.hqCompressor.attack.setTargetAtTime(0.01, ct, 0.03);
+        this.hqCompressor.release.setTargetAtTime(0.12, ct, 0.03);
 
-      switch (this.hqSettings.engine) {
-        case 'hqmusic-3':
-          satAmount = 0.5;
-          break;
-        case 'glyphs-7B':
-          satAmount = 0.2;
-          baseAir = 2.5;
-          this.hqAir.frequency.value = 9000;
-          break;
-        case 'fyro1.1':
-          satAmount = 0.2;
-          baseBass = 3.0;
-          this.hqBass.frequency.value = 80;
-          this.hqCompressor.ratio.value = 2.0;
-          break;
+        switch (this.hqSettings.engine) {
+          case 'hqmusic-3':
+            satAmount = 0.7;
+            baseBass = 1.0;
+            baseAir = 1.0;
+            break;
+          case 'glyphs-7B':
+            satAmount = 0.35;
+            baseAir = 3.5;
+            this.hqAir.frequency.setTargetAtTime(8500, ct, 0.03);
+            break;
+          case 'fyro1.1':
+            satAmount = 0.45;
+            baseBass = 4.0;
+            this.hqBass.frequency.setTargetAtTime(85, ct, 0.03);
+            this.hqCompressor.ratio.setTargetAtTime(2.4, ct, 0.03);
+            break;
+        }
+        if (this.hqSaturation) {
+          this.hqSaturation.curve = this._makeHarmonicCurve(satAmount);
+        }
       }
 
-      this.hqSaturation.curve = this._makeHarmonicCurve(satAmount);
+      // Slider range is -50..+50 -> map to a clear, musical ±11 dB range (0.22 dB per %)
+      const bassGain = Math.max(-12, Math.min(12, baseBass + ((Number(this.hqSettings.bass) || 0) * 0.22)));
+      const vocalGain = Math.max(-12, Math.min(12, baseVocal + ((Number(this.hqSettings.vocal) || 0) * 0.22)));
+      const airGain = Math.max(-12, Math.min(12, baseAir + ((Number(this.hqSettings.air) || 0) * 0.22)));
 
-      this.hqBass.gain.value = Math.max(-4, Math.min(4, baseBass + (this.hqSettings.bass * 0.08)));
-      this.hqVocal.gain.value = Math.max(-4, Math.min(4, baseVocal + (this.hqSettings.vocal * 0.08)));
-      this.hqAir.gain.value = Math.max(-4, Math.min(4, baseAir + (this.hqSettings.air * 0.08)));
+      this.hqBass.gain.setTargetAtTime(bassGain, ct, 0.025);
+      this.hqVocal.gain.setTargetAtTime(vocalGain, ct, 0.025);
+      this.hqAir.gain.setTargetAtTime(airGain, ct, 0.025);
     }
-
 
     setAudioSettings(settings) {
       Object.assign(this.audioSettings, settings);
@@ -437,9 +1046,10 @@
       if (eq.low !== undefined) this.audioSettings.eq.low = clamp(eq.low);
       if (eq.mid !== undefined) this.audioSettings.eq.mid = clamp(eq.mid);
       if (eq.high !== undefined) this.audioSettings.eq.high = clamp(eq.high);
-      if (this.eqLow) this.eqLow.gain.value = this.audioSettings.eq.low;
-      if (this.eqMid) this.eqMid.gain.value = this.audioSettings.eq.mid;
-      if (this.eqHigh) this.eqHigh.gain.value = this.audioSettings.eq.high;
+      const ct = this.ctx ? this.ctx.currentTime : 0;
+      if (this.eqLow) this.eqLow.gain.setTargetAtTime(this.audioSettings.eq.low, ct, 0.02);
+      if (this.eqMid) this.eqMid.gain.setTargetAtTime(this.audioSettings.eq.mid, ct, 0.02);
+      if (this.eqHigh) this.eqHigh.gain.setTargetAtTime(this.audioSettings.eq.high, ct, 0.02);
       if (this.graphInitialized) this._updateRouting();
     }
 
@@ -471,53 +1081,76 @@
 
     applySettings(audioElement) {
       const s = this.audioSettings;
+      const targetEl = audioElement || this._attachedElement;
 
-      if (audioElement) {
+      if (targetEl) {
         if (s.speedPitch !== 1.0 || s.pitch !== 0) {
-          audioElement.preservesPitch = false;
-          audioElement.webkitPreservesPitch = false;
-          audioElement.mozPreservesPitch = false;
-          const pitchMultiplier = Math.pow(2, s.pitch / 12);
-          audioElement.playbackRate = s.speedPitch * pitchMultiplier;
+          targetEl.preservesPitch = false;
+          targetEl.webkitPreservesPitch = false;
+          targetEl.mozPreservesPitch = false;
+          const pitchMultiplier = Math.pow(2, (s.pitch || 0) / 12);
+          targetEl.playbackRate = Math.max(0.25, Math.min(4.0, (s.speedPitch || 1.0) * pitchMultiplier));
         } else {
-          audioElement.preservesPitch = true;
-          audioElement.webkitPreservesPitch = true;
-          audioElement.mozPreservesPitch = true;
-          audioElement.playbackRate = s.speed;
+          targetEl.preservesPitch = true;
+          targetEl.webkitPreservesPitch = true;
+          targetEl.mozPreservesPitch = true;
+          targetEl.playbackRate = Math.max(0.25, Math.min(4.0, s.speed || 1.0));
         }
       }
 
       if (s.eq) this.setEq(s.eq);
       if (s.eqBands) this.setEqBands(s.eqBands);
 
-      if (this.reverbGain) this.reverbGain.gain.value = s.reverb / 100;
+      const ct = this.ctx ? this.ctx.currentTime : 0;
 
-      if (this.delayGain) this.delayGain.gain.value = s.echo / 100;
+      if (this.reverbGain) {
+        const revAmt = Math.max(0, Math.min(100, Number(s.reverb) || 0)) / 100;
+        this.reverbGain.gain.setTargetAtTime(revAmt * 0.95, ct, 0.03);
+      }
+
+      if (this.delayGain) {
+        const echoAmt = Math.max(0, Math.min(100, Number(s.echo) || 0)) / 100;
+        this.delayGain.gain.setTargetAtTime(echoAmt * 0.85, ct, 0.03);
+      }
 
       if (this.distortionNode && this.distortionGain) {
-        if (s.distortion > 0) {
-          this.distortionNode.curve = this._makeDistortionCurve(s.distortion);
-          this.distortionGain.gain.value = (s.distortion / 100) * 0.75;
-          if (this.dryGain) this.dryGain.gain.value = 1.0 - (s.distortion / 100) * 0.4;
+        const dist = Math.max(0, Math.min(100, Number(s.distortion) || 0));
+        if (dist > 0) {
+          this.distortionNode.curve = this._makeDistortionCurve(dist);
+          this.distortionGain.gain.setTargetAtTime((dist / 100) * 0.75, ct, 0.03);
+          if (this.dryGain) this.dryGain.gain.setTargetAtTime(1.0 - (dist / 100) * 0.4, ct, 0.03);
         } else {
-          this.distortionGain.gain.value = 0.0;
-          if (this.dryGain) this.dryGain.gain.value = 1.0;
+          this.distortionGain.gain.setTargetAtTime(0.0, ct, 0.03);
+          const revAmt = Math.max(0, Math.min(100, Number(s.reverb) || 0)) / 100;
+          if (this.dryGain) this.dryGain.gain.setTargetAtTime(1.0 - revAmt * 0.28, ct, 0.03);
         }
       }
 
-      if (this.graphInitialized) this._updateRouting();
+      // Tube Warmth parameters
+      if (this.tubeShaper && this.tubeDry && this.tubeWet && this.tubeWarmShelf) {
+        const tube = Math.max(0, Math.min(100, Number(s.tubeWarmth) || 0));
+        const wetRatio = (tube / 100) * 0.85;
+        this.tubeShaper.curve = this._makeTubeCurve(tube);
+        this.tubeWarmShelf.gain.setTargetAtTime((tube / 100) * 3.8, ct, 0.03);
+        this.tubeWet.gain.setTargetAtTime(wetRatio * 0.88, ct, 0.03);
+        this.tubeDry.gain.setTargetAtTime(1.0 - wetRatio * 0.55, ct, 0.03);
+      }
+
+      // Stereo Widener parameters (Side gain: 1.0 at 0%, up to 2.4 at 100%)
+      if (this.wideSideGain) {
+        const wide = Math.max(0, Math.min(100, Number(s.stereoWidener) || 0));
+        const sideFactor = 1.0 + (wide / 100) * 1.4;
+        this.wideSideGain.gain.setTargetAtTime(sideFactor, ct, 0.03);
+      }
+
+      if (this.graphInitialized) {
+        this._updateRouting();
+        this._syncDynamicEffects();
+      }
       this._applyMasterVolume();
     }
 
     _applyMasterVolume() {
-      if (this.fadeGain && this.ctx) {
-        try {
-          if (this.fadeGain.gain.value <= 0.01) {
-            this.fadeGain.gain.cancelScheduledValues(this.ctx.currentTime);
-            this.fadeGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
-          }
-        } catch (_) {}
-      }
       const raw = this.isMuted ? 0 : Math.max(0, Math.min(1, Number.isFinite(this.volume) ? this.volume : 0.85));
       const vol = raw * raw;
       this.appliedElementVolume = vol;
@@ -528,7 +1161,12 @@
         } catch (_) {}
       }
       if (this.masterGain) {
-        this.masterGain.gain.value = this.isMuted ? 0 : (Number.isFinite(this.audioSettings.volume) ? this.audioSettings.volume : 1.0);
+        const target = this.isMuted ? 0 : (Number.isFinite(this.audioSettings.volume) ? this.audioSettings.volume : 1.0);
+        if (this.ctx) {
+          this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.015);
+        } else {
+          this.masterGain.gain.value = target;
+        }
       }
     }
 
@@ -536,31 +1174,31 @@
       const s = this.audioSettings;
       const eqMod = s.eq ? (s.eq.low !== 0 || s.eq.mid !== 0 || s.eq.high !== 0) : false;
       const eqBandsMod = Array.isArray(s.eqBands) ? s.eqBands.some(v => v !== 0) : false;
+      const hqMod = this.hqEnabled || this._isToneShaperActive();
       return s.speed !== 1.0 || s.speedPitch !== 1.0 || s.pitch !== 0 ||
-        s.reverb !== 0 || s.distortion !== 0 || s.volume !== 1.0 || s.echo !== 0 || eqMod || eqBandsMod;
+        s.reverb !== 0 || s.distortion !== 0 || s.volume !== 1.0 || s.echo !== 0 ||
+        !!s.audio8d || !!s.lofi || !!s.muffled || (s.stereoWidener || 0) > 0 ||
+        (s.tubeWarmth || 0) > 0 || !!s.karaoke || eqMod || eqBandsMod || hqMod;
     }
 
-
-    fadeOut(durationSec = 0.25) {
-      if (this.masterGain && this.ctx) {
-        const current = this.masterGain.gain.value;
-        this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
-        this.masterGain.gain.setValueAtTime(Math.max(0.001, current), this.ctx.currentTime);
-        this.masterGain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + durationSec);
+    fadeOut(durationSec = 0.2) {
+      if (this.fadeGain && this.ctx) {
+        const ct = this.ctx.currentTime;
+        const current = Math.max(0.0001, this.fadeGain.gain.value);
+        this.fadeGain.gain.cancelScheduledValues(ct);
+        this.fadeGain.gain.setValueAtTime(current, ct);
+        this.fadeGain.gain.linearRampToValueAtTime(0.0001, ct + Math.max(0.02, durationSec));
       }
     }
 
-    fadeIn(durationSec = 0.35) {
-      if (this.masterGain && this.ctx) {
-        this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
-        this.masterGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
-        const targetVol = (this.isMuted ? 0 : 1) * (this.audioSettings.volume || 1.0);
-        this.masterGain.gain.exponentialRampToValueAtTime(
-          Math.max(0.001, targetVol), this.ctx.currentTime + durationSec
-        );
+    fadeIn(durationSec = 0.14) {
+      if (this.fadeGain && this.ctx) {
+        const ct = this.ctx.currentTime;
+        this.fadeGain.gain.cancelScheduledValues(ct);
+        this.fadeGain.gain.setValueAtTime(0.0001, ct);
+        this.fadeGain.gain.linearRampToValueAtTime(1.0, ct + Math.max(0.02, durationSec));
       }
     }
-
 
     getAnalyserNode() {
       return this.analyserNode;
@@ -618,16 +1256,14 @@
 
     setNormalizeGainDb(db) {
       if (!this.normGain || !this.ctx) return;
-      this.normGain.gain.setTargetAtTime(Math.pow(10, db / 20), this.ctx.currentTime, 0.8);
+      this.normGain.gain.setTargetAtTime(Math.pow(10, db / 20), this.ctx.currentTime, 0.65);
     }
-
 
     isLiveStream(audioElement) {
       if (!audioElement) return false;
       const dur = audioElement.duration;
       return !isFinite(dur) || isNaN(dur);
     }
-
 
     async renderOffline(sourceBuffer, settingsOverride, hqOverride) {
       const s = settingsOverride || { ...this.audioSettings };
@@ -674,41 +1310,41 @@
 
       if (useHq) {
         const comp = offline.createDynamicsCompressor();
-        comp.threshold.value = -12;
-        comp.knee.value = 10;
-        comp.ratio.value = hq.engine === 'fyro1.1' ? 2.0 : 1.5;
+        comp.threshold.value = -14;
+        comp.knee.value = 12;
+        comp.ratio.value = hq.engine === 'fyro1.1' ? 2.4 : 1.8;
         comp.attack.value = 0.01;
-        comp.release.value = 0.1;
+        comp.release.value = 0.12;
 
         const bass = offline.createBiquadFilter();
         bass.type = 'lowshelf';
-        bass.frequency.value = 80;
-        const baseBass = hq.engine === 'fyro1.1' ? 3.0 : 0;
-        bass.gain.value = Math.max(-4, Math.min(4, baseBass + (hq.bass * 0.08)));
+        bass.frequency.value = 90;
+        const baseBass = hq.engine === 'fyro1.1' ? 4.0 : (hq.engine === 'hqmusic-3' ? 1.0 : 0);
+        bass.gain.value = Math.max(-12, Math.min(12, baseBass + ((hq.bass || 0) * 0.22)));
 
         const vocal = offline.createBiquadFilter();
         vocal.type = 'peaking';
-        vocal.frequency.value = 2500;
-        vocal.Q.value = 1.2;
-        vocal.gain.value = Math.max(-4, Math.min(4, hq.vocal * 0.08));
+        vocal.frequency.value = 2600;
+        vocal.Q.value = 1.0;
+        vocal.gain.value = Math.max(-12, Math.min(12, (hq.vocal || 0) * 0.22));
 
         const air = offline.createBiquadFilter();
         air.type = 'highshelf';
-        air.frequency.value = 9000;
-        const baseAir = hq.engine === 'glyphs-7B' ? 2.5 : 0;
-        air.gain.value = Math.max(-4, Math.min(4, baseAir + (hq.air * 0.08)));
+        air.frequency.value = 8500;
+        const baseAir = hq.engine === 'glyphs-7B' ? 3.5 : (hq.engine === 'hqmusic-3' ? 1.0 : 0);
+        air.gain.value = Math.max(-12, Math.min(12, baseAir + ((hq.air || 0) * 0.22)));
 
         const sat = offline.createWaveShaper();
         sat.oversample = '4x';
-        const satAmount = hq.engine === 'hqmusic-3' ? 0.5 : 0.2;
+        const satAmount = hq.engine === 'hqmusic-3' ? 0.7 : 0.35;
         sat.curve = this._makeHarmonicCurve(satAmount);
 
         const limiter = offline.createDynamicsCompressor();
-        limiter.threshold.value = -1;
-        limiter.knee.value = 0;
+        limiter.threshold.value = -1.5;
+        limiter.knee.value = 2;
         limiter.ratio.value = 20;
-        limiter.attack.value = 0.005;
-        limiter.release.value = 0.05;
+        limiter.attack.value = 0.004;
+        limiter.release.value = 0.06;
 
         const master = offline.createGain();
         master.gain.value = s.volume;
@@ -734,12 +1370,12 @@
         feedback.gain.value = 0.35;
         const echoGain = offline.createGain();
         const conv = offline.createConvolver();
-        conv.buffer = this._createReverbImpulse(offline);
+        conv.buffer = this._createReverbImpulse(offline, 2.4, 0.68, 0.32);
         const revGain = offline.createGain();
         const master = offline.createGain();
 
-        revGain.gain.value = s.reverb / 100;
-        echoGain.gain.value = s.echo / 100;
+        revGain.gain.value = (s.reverb || 0) / 100 * 0.95;
+        echoGain.gain.value = (s.echo || 0) / 100 * 0.85;
 
         if (s.distortion > 0) {
           distNode.curve = this._makeDistortionCurve(s.distortion);
