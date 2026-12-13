@@ -6,10 +6,12 @@
   <title>Noctra</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Google+Sans+Text:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Google+Sans+Text:wght@400;500;700&family=JetBrains+Mono:wght@500;700&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&family=Material+Symbols+Sharp:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" />
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="profile.css">
+  <link rel="stylesheet" href="rewind.css">
+  <link rel="stylesheet" href="level8.css">
   <script>if (/Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '')) document.documentElement.classList.add('platform-darwin');</script>
   <style id="tg-account-critical-css">
   #settings-nav-account.settings-account-nav-btn {
@@ -372,6 +374,11 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
       <button type="button" class="offline-top-retry-btn" id="btn-offline-top-retry" data-i18n>Retry</button>
     </div>
     <div class="search-box-wrapper">
+      <button type="button" class="top-rewind-btn" id="btn-top-rewind" title="Итоги года — Noctra Rewind" aria-label="Year in Review">
+        <svg class="top-rewind-ico" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.2L20.5 10l-6.3 1.8L12 18l-2.2-6.2L3.5 10l6.3-1.8L12 2zm7 12l1.1 3.1L23 18.2l-2.9 1.1L19 22l-1.1-2.7L15 18.2l2.9-1.1L19 14z"/></svg>
+        <span class="top-rewind-label" data-i18n>Year in Review</span>
+        <span class="noctra-new-badge" data-new-ver="1.0.1">NEW</span>
+      </button>
       <button type="button" class="top-search-home-btn" id="btn-top-search-home" title="Home" aria-label="Home"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button>
       <div class="search-box">
         <button id="search-icon-btn" class="search-icon-btn" title="Search" type="button">
@@ -478,6 +485,22 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
             <span class="nav-badge" id="albums-count">0</span>
           </div>
           <span class="nav-item-label" data-i18n>Albums</span>
+        </button>
+
+        <button class="nav-item" data-view="artists" id="nav-artists" title="Favorite artists">
+          <div class="nav-indicator">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="nav-badge" id="artists-count">0</span>
+          </div>
+          <span class="nav-item-label" data-i18n>Artists</span>
+        </button>
+
+        <button class="nav-item" data-view="releases" id="nav-releases" title="New releases">
+          <div class="nav-indicator">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="nav-badge" id="releases-count" hidden>0</span>
+          </div>
+          <span class="nav-item-label" data-i18n>New releases</span>
         </button>
 
         <button class="nav-item" id="btn-toggle-playlists-drawer" title="Playlists" aria-label="Playlists">
@@ -597,6 +620,12 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
             </button>
             <button type="button" class="sb-bottom-icon-btn" id="btn-sb-presets" title="Audio presets" aria-label="Audio presets">
               <span class="material-symbols-outlined" style="font-size: 22px;">discover_tune</span>
+            </button>
+            <button type="button" class="sb-bottom-icon-btn" id="btn-sb-releases" title="New releases" aria-label="New releases">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </button>
+            <button type="button" class="sb-bottom-icon-btn" id="btn-sb-artists" title="Favorite artists" aria-label="Favorite artists">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </button>
             <button type="button" class="sb-bottom-icon-btn" id="btn-sb-new-playlist" title="Create playlist" aria-label="Create playlist">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 6H3"/><path d="M11 12H3"/><path d="M11 18H3"/><path d="M18 10v8"/><path d="M14 14h8"/></svg>
@@ -733,11 +762,12 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
   </button>
 </div>
-<section class="sp-section" id="sp-quick-home-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg><span data-i18n>Home</span></h2><div class="sp-quick" id="sp-quick-home"></div></section><section class="sp-section" id="sp-made-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M4 10a1 1 0 0 1 1 1v2a1 1 0 0 1-2 0v-2a1 1 0 0 1 1-1zm4-4a1 1 0 0 1 1 1v10a1 1 0 1 1-2 0V7a1 1 0 0 1 1-1zm4-4a1 1 0 0 1 1 1v18a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm4 4a1 1 0 0 1 1 1v10a1 1 0 1 1-2 0V7a1 1 0 0 1 1-1zm4 4a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1z"/></svg><span data-i18n>Just for you</span><span class="sp-section-nick" id="sp-made-nick"></span><button class="btn-icon-pill" id="btn-regen-mixes" aria-label="Regenerate mixes" title="Regenerate mixes" style="margin-left: auto; width: 32px; height: 32px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg></button></h2><div class="sp-row" id="sp-made"></div></section><section class="sp-section" id="sp-listen-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/></svg><span data-i18n>Listen today</span></h2><div class="sp-row" id="sp-listen"></div></section><section class="sp-section" id="sp-quick-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg><span data-i18n>Recently played</span></h2><div class="sp-row" id="sp-quick"></div></section><section class="sp-section" id="sp-random-sec"><div id="sp-random"></div></section><section class="sp-section" id="section-on-repeat"></section><section class="sp-section" id="sp-trend-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg><span data-i18n>Trending now</span></h2><div class="sp-row" id="sp-trend"></div></section><section class="sp-section" id="sp-artists-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg><span data-i18n>Favorite artists</span></h2><div class="sp-row fav-artists-row" id="sp-artists"></div></section></div>
+<section class="sp-section" id="sp-quick-home-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg><span data-i18n>Home</span></h2><div class="sp-quick" id="sp-quick-home"></div></section><section class="sp-section" id="sp-new-releases-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg><span data-i18n>New releases</span><span class="noctra-new-badge" data-new-ver="1.0.1">NEW</span><button type="button" class="sp-section-more-btn" id="btn-home-all-releases" data-i18n>All releases</button></h2><div class="sp-row" id="sp-new-releases"></div></section><section class="sp-section" id="sp-made-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M4 10a1 1 0 0 1 1 1v2a1 1 0 0 1-2 0v-2a1 1 0 0 1 1-1zm4-4a1 1 0 0 1 1 1v10a1 1 0 1 1-2 0V7a1 1 0 0 1 1-1zm4-4a1 1 0 0 1 1 1v18a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm4 4a1 1 0 0 1 1 1v10a1 1 0 1 1-2 0V7a1 1 0 0 1 1-1zm4 4a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1z"/></svg><span data-i18n>Just for you</span><span class="sp-section-nick" id="sp-made-nick"></span><button class="btn-icon-pill" id="btn-regen-mixes" aria-label="Regenerate mixes" title="Regenerate mixes" style="margin-left: auto; width: 32px; height: 32px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg></button></h2><div class="sp-row" id="sp-made"></div></section><section class="sp-section" id="sp-listen-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/></svg><span data-i18n>Listen today</span></h2><div class="sp-row" id="sp-listen"></div></section><section class="sp-section" id="sp-quick-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg><span data-i18n>Recently played</span></h2><div class="sp-row" id="sp-quick"></div></section><section class="sp-section" id="sp-random-sec"><div id="sp-random"></div></section><section class="sp-section" id="section-on-repeat"></section><section class="sp-section" id="sp-trend-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg><span data-i18n>Trending now</span></h2><div class="sp-row" id="sp-trend"></div></section><section class="sp-section" id="sp-artists-sec"><h2><svg class="sp-ico" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg><span data-i18n>Favorite artists</span></h2><div class="sp-row fav-artists-row" id="sp-artists"></div></section></div>
           </div>
         </div>
 
         <div class="search-results-container hidden" id="search-results-container">
+          <div class="search-did-you-mean hidden" id="search-did-you-mean"></div>
           <div class="search-filter-chips" id="search-filter-chips">
             <button type="button" class="search-chip active" data-filter="all">All</button>
             <button type="button" class="search-chip" data-filter="songs">Songs</button>
@@ -749,6 +779,12 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
           <div id="search-albums-container"></div>
           <div id="search-playlists-container"></div>
           <div class="tracks-list" id="search-tracks-list"></div>
+          <div class="search-load-more-wrap hidden" id="search-load-more-wrap">
+            <button type="button" class="btn-outline-pill search-load-more-btn" id="btn-search-load-more">
+              <span id="search-load-more-label" data-i18n>Show more</span>
+              <span class="search-load-more-badge">+20</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -798,6 +834,89 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
       </section>
 
       <section class="content-view" id="view-albums"><div class="search-albums-row" id="saved-albums-grid" style="flex-wrap: wrap;"></div></section>
+
+      <section class="content-view" id="view-artists">
+        <div class="fav-artists-page">
+          <div class="fav-artists-page-header">
+            <div class="fav-artists-page-title-block">
+              <div class="nr-breadcrumb">
+                <button type="button" class="nr-crumb-btn" id="btn-artists-back-home" data-i18n>Home</button>
+                <span class="nr-crumb-sep">/</span>
+                <span data-i18n>Favorite artists</span>
+              </div>
+              <h1 class="fav-artists-page-title"><span data-i18n>Favorite artists</span> <span class="fav-artists-page-count" id="artists-page-count">0</span></h1>
+              <p class="fav-artists-page-sub" data-i18n>Artists you follow — track their new releases and jump into their discographies</p>
+            </div>
+            <div class="fav-artists-page-controls">
+              <div class="fav-artists-search-box">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+                <input type="text" id="artists-view-search" placeholder="Filter artists..." data-i18n-attr="placeholder" autocomplete="off">
+              </div>
+              <button type="button" class="btn-outline-pill" id="btn-artists-open-releases">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <span data-i18n>New releases</span>
+              </button>
+            </div>
+          </div>
+          <div class="fav-artists-sort-pills" id="artists-sort-pills">
+            <button type="button" class="nr-filter-pill active" data-sort="recent" data-i18n>Recent</button>
+            <button type="button" class="nr-filter-pill" data-sort="alpha" data-i18n>A–Z</button>
+            <button type="button" class="nr-filter-pill" data-sort="fans" data-i18n>Popular</button>
+            <button type="button" class="nr-filter-pill" data-sort="fresh" id="btn-artists-sort-fresh"><span data-i18n>Fresh releases</span> (<span id="artists-fresh-count">0</span>)</button>
+          </div>
+          <div class="fav-artists-page-grid" id="fav-artists-page-grid"></div>
+        </div>
+      </section>
+
+      <section class="content-view" id="view-releases">
+        <div class="nr-page">
+          <div class="nr-header">
+            <div class="nr-header-left">
+              <div class="nr-breadcrumb">
+                <button type="button" class="nr-crumb-btn" id="btn-releases-back-home" data-i18n>Home</button>
+                <span class="nr-crumb-sep">/</span>
+                <span data-i18n>Followed releases</span>
+              </div>
+              <h1 class="nr-title"><span data-i18n>New releases from favorite artists</span> <span class="noctra-new-badge" data-new-ver="1.0.1">NEW</span></h1>
+              <p class="nr-subtitle" data-i18n>Fresh music from artists you follow, sorted by release date</p>
+            </div>
+            <div class="nr-header-actions">
+              <button type="button" class="btn-outline-pill" id="btn-releases-open-artists">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                <span data-i18n>Favorite artists</span>
+              </button>
+              <button type="button" class="btn-icon-pill" id="btn-releases-refresh" title="Refresh releases">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="nr-filters-bar" id="nr-filters-bar">
+            <div class="nr-filter-group" id="nr-type-filters">
+              <button type="button" class="nr-filter-pill active" data-nr-type="all" data-i18n>All</button>
+              <button type="button" class="nr-filter-pill" data-nr-type="album" data-i18n>Albums</button>
+              <button type="button" class="nr-filter-pill" data-nr-type="single" data-i18n>Singles</button>
+              <button type="button" class="nr-filter-pill" data-nr-type="ep">EP</button>
+            </div>
+            <span class="nr-filter-divider"></span>
+            <div class="nr-filter-group" id="nr-time-filters">
+              <button type="button" class="nr-filter-pill" data-nr-time="week" data-i18n>This week</button>
+              <button type="button" class="nr-filter-pill" data-nr-time="month" data-i18n>This month</button>
+              <button type="button" class="nr-filter-pill active" data-nr-time="6m" data-i18n>Last 6 months</button>
+            </div>
+          </div>
+
+          <div class="nr-hot-section hidden" id="nr-hot-section">
+            <div class="nr-section-kicker" data-i18n>HOT RELEASES</div>
+            <div class="nr-hot-grid" id="nr-hot-grid"></div>
+          </div>
+
+          <div class="nr-timeline-section">
+            <div class="nr-section-kicker" id="nr-timeline-kicker" data-i18n>BY DATE</div>
+            <div class="nr-timeline" id="nr-timeline"></div>
+          </div>
+        </div>
+      </section>
 
       <section class="content-view" id="view-local">
         <div class="playlist-detail-header local-hero-header" id="local-playlist-header">
@@ -921,32 +1040,83 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
 
       <section class="content-view" id="view-album">
         <div class="hero-fx" id="album-hero-fx"></div>
-        <button class="btn-icon-pill" id="btn-back-album" title="Back" style="margin-bottom: 16px;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-        </button>
-        <div class="album-layout">
-          <aside class="album-side">
+        <div class="album-hero-bg" aria-hidden="true">
+          <img id="album-hero-backdrop-img" alt="">
+        </div>
+        <div class="album-hero-banner" id="album-hero-banner">
+          <button class="btn-icon-pill album-back-btn" id="btn-back-album" title="Back">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+          </button>
+          <div class="album-hero-content album-side">
             <div class="album-cover-wrapper" id="album-detail-cover"></div>
-            <h2 id="album-detail-title">Album title</h2>
-            <button class="album-artist-btn" id="album-detail-artist" type="button"></button>
-            <div class="album-meta-line" id="album-detail-count">0 tracks</div>
-            <div class="album-actions-bar">
-              <button type="button" class="sp-hero-play-btn" id="btn-play-album" title="Play"><svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5.25C7 4.22 8.13 3.59 9.01 4.14L18.8 10.89C19.6 11.39 19.6 12.61 18.8 13.11L9.01 19.86C8.13 20.41 7 19.78 7 18.75V5.25Z"/></svg></button>
-              <button type="button" class="sp-quiet-icon-btn" id="btn-shuffle-album" title="Shuffle play"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg></button>
-              <button type="button" class="sp-quiet-icon-btn" id="btn-save-album" title="Save album"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button>
-              <button type="button" class="sp-quiet-icon-btn" id="btn-dm-like" title="I like this mix" style="display:none;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg></button>
-              <button type="button" class="sp-quiet-icon-btn" id="btn-dm-dislike" title="Not my taste" style="display:none;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg></button>
-              <button type="button" class="sp-quiet-icon-btn" id="btn-album-more" title="More options"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+            <div class="album-hero-info">
+              <span class="album-type-pill" id="album-type-pill">АЛЬБОМ</span>
+              <h2 id="album-detail-title">Album title</h2>
+              <div class="album-artist-row" id="album-artist-row">
+                <div class="album-artist-avatar-wrap" id="album-artist-avatar-wrap">
+                  <img id="album-artist-avatar" class="album-artist-avatar" alt="" style="display:none;">
+                  <span id="album-artist-avatar-fallback" class="album-artist-avatar-fallback"></span>
+                </div>
+                <div class="album-artist-text-col">
+                  <div class="album-artist-name-line">
+                    <button class="album-artist-btn" id="album-detail-artist" type="button"></button>
+                    <span class="album-artist-verified hidden" id="album-artist-verified" title="Verified artist">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.39 1.65 2.86-.24 1.24 2.61 2.48 1.49-.44 2.84L22 12.79l-1.47 2.44.44 2.84-2.48 1.49-1.24 2.61-2.86-.24L12 23.58l-2.39-1.65-2.86.24-1.24-2.61-2.48-1.49.44-2.84L2 12.79l1.47-2.44-.44-2.84 2.48-1.49 1.24-2.61 2.86.24L12 2zm-1.1 13.75l5.3-5.3-1.42-1.41-3.88 3.88-1.88-1.88-1.41 1.41 3.29 3.3z"/></svg>
+                    </span>
+                  </div>
+                  <div class="album-artist-subs" id="album-artist-subs"></div>
+                </div>
+                <button type="button" class="album-follow-pill" id="btn-album-follow-artist">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  <span id="btn-album-follow-text" data-i18n>Follow</span>
+                </button>
+              </div>
+              <div class="album-meta-line" id="album-detail-count">0 tracks</div>
+              <div class="album-genres-line hidden" id="album-detail-genres"></div>
+              <div class="album-actions-bar">
+                <button type="button" class="album-play-pill" id="btn-play-album" title="Play">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5.25C7 4.22 8.13 3.59 9.01 4.14L18.8 10.89C19.6 11.39 19.6 12.61 18.8 13.11L9.01 19.86C8.13 20.41 7 19.78 7 18.75V5.25Z"/></svg>
+                  <span id="btn-play-album-label">Слушать</span>
+                </button>
+                <button type="button" class="album-action-pill" id="btn-shuffle-album" title="Shuffle play">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+                  <span id="btn-shuffle-album-label">Перемешать</span>
+                </button>
+                <button type="button" class="album-action-circle" id="btn-save-album" title="Save album">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                </button>
+                <button type="button" class="album-action-pill" id="btn-album-add-playlist" title="Add all to playlist">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  <span id="btn-album-add-label">Добавить</span>
+                </button>
+                <button type="button" class="album-action-pill" id="btn-album-download" title="Download all">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span id="btn-album-download-label">Скачать</span>
+                </button>
+                <button type="button" class="album-action-circle" id="btn-dm-like" title="I like this mix" style="display:none;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg></button>
+                <button type="button" class="album-action-circle" id="btn-dm-dislike" title="Not my taste" style="display:none;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg></button>
+                <button type="button" class="btn-outline-pill save-mix-btn" id="btn-save-mix-playlist" style="display:none;" title="Save as playlist">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                  <span data-i18n>Save as playlist</span>
+                  <span class="noctra-new-badge" data-new-ver="1.0.1">NEW</span>
+                </button>
+                <button type="button" class="album-action-circle" id="btn-album-more" title="More options"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+              </div>
+              <div class="daily-mix-feedback hidden" id="daily-mix-feedback" style="display:none;"></div>
             </div>
-            <button type="button" class="btn-outline-pill save-mix-btn" id="btn-save-mix-playlist" style="display:none;" title="Save as playlist">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-              <span data-i18n>Save as playlist</span>
-              <span class="noctra-new-badge" data-new-ver="1.0.1">NEW</span>
-            </button>
-            <div class="daily-mix-feedback hidden" id="daily-mix-feedback" style="display:none;"></div>
-          </aside>
-          <div class="album-tracks-col">
-            <div class="tracks-list" id="album-tracks-list"></div>
+          </div>
+        </div>
+        <div class="album-tracks-section album-tracks-col">
+          <div class="album-tracks-head" id="album-tracks-head">
+            <span class="alb-th-num">#</span>
+            <span class="alb-th-title" id="alb-th-title">Название</span>
+            <span class="alb-th-plays" id="alb-th-plays">Прослушивания</span>
+            <span class="alb-th-dur" id="alb-th-dur">Длительность</span>
+          </div>
+          <div class="tracks-list" id="album-tracks-list"></div>
+          <div class="album-tracks-footer hidden" id="album-tracks-footer">
+            <span class="album-footer-left" id="album-footer-left"></span>
+            <span class="album-footer-right" id="album-footer-right"></span>
           </div>
         </div>
       </section>
@@ -981,11 +1151,16 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
           <nav class="artist-horiz-tabs" id="artist-horiz-tabs">
             <button class="artist-horiz-tab active" id="artist-tab-tracks" data-artist-tab="tracks" type="button">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-              <span>Tracks</span>
+              <span data-i18n>Tracks</span>
             </button>
             <button class="artist-horiz-tab" id="artist-tab-albums" data-artist-tab="albums" type="button">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-              <span>Albums</span>
+              <span data-i18n>Albums</span>
+            </button>
+            <button class="artist-horiz-tab" id="artist-tab-discography" data-artist-tab="discography" type="button">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M12 2a10 10 0 0 1 10 10"/></svg>
+              <span id="artist-tab-discography-label">Дискография</span>
+              <span class="noctra-new-badge" data-new-ver="1.0.1">NEW</span>
             </button>
           </nav>
           <div class="artist-tab-pane active" id="artist-pane-tracks">
@@ -1000,6 +1175,12 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
               <h2 class="artist-tracks-title">Albums</h2>
             </div>
             <div class="artist-albums-grid" id="artist-albums-grid"></div>
+          </div>
+          <div class="artist-tab-pane hidden" id="artist-pane-discography">
+            <div class="artist-tracks-header">
+              <h2 class="artist-tracks-title" id="artist-discography-title">Дискография</h2>
+            </div>
+            <div class="artist-albums-grid" id="artist-discography-grid"></div>
           </div>
         </div>
       </section>
@@ -2418,6 +2599,79 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
               </div>
             </div>
 
+            <div class="setting-item" id="card-supabase">
+              <div class="setting-item-top" style="align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                  <span style="width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="#3ECF8E" d="M13.3 21.8c-.5.6-1.5.2-1.5-.6V13h7.7c1.1 0 1.7 1.3 1 2.1l-7.2 6.7z"/>
+                      <path fill="#24B47E" d="M10.7 2.2c.5-.6 1.5-.2 1.5.6V11H4.5c-1.1 0-1.7-1.3-1-2.1l7.2-6.7z"/>
+                    </svg>
+                  </span>
+                  <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                      <span class="setting-name">Noctra Cloud (Supabase)</span>
+                      <span class="noctra-new-badge" data-new-ver="1.0.1">NEW</span>
+                    </div>
+                    <span class="setting-hint" id="supabase-status-label">Подключите проект Supabase для мгновенной облачной синхронизации</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+                  <button type="button" class="btn-outline-pill hidden" id="btn-supabase-logout">Выйти</button>
+                </div>
+              </div>
+
+              <div class="sb-panel">
+                <details class="sb-config-details" id="supabase-config-details">
+                  <summary class="sb-config-summary">⚙️ Настройки проекта Supabase (URL и Anon Key)</summary>
+                  <div class="sb-config-body">
+                    <input type="url" id="supabase-input-url" class="pill-text-input sb-input" placeholder="https://your-project.supabase.co" autocomplete="off">
+                    <input type="password" id="supabase-input-key" class="pill-text-input sb-input" placeholder="Supabase Anon / Publishable Key" autocomplete="off">
+                    <div class="sb-config-actions">
+                      <span class="sb-sql-hint">Перед первым входом выполните файл <code>supabase_setup.sql</code> в Supabase SQL Editor</span>
+                      <button type="button" class="btn-outline-pill" id="btn-supabase-save-cfg">Сохранить ключи</button>
+                    </div>
+                  </div>
+                </details>
+
+                <div class="sb-auth-box" id="supabase-auth-box">
+                  <div class="sb-mode-tabs">
+                    <button type="button" class="sb-mode-tab active" id="btn-sb-tab-signin">Вход</button>
+                    <button type="button" class="sb-mode-tab" id="btn-sb-tab-signup">Регистрация</button>
+                  </div>
+                  <div class="sb-auth-grid">
+                    <input type="email" id="supabase-input-email" class="pill-text-input sb-input" placeholder="Email" autocomplete="email">
+                    <input type="password" id="supabase-input-pass" class="pill-text-input sb-input" placeholder="Пароль (мин. 6 символов)" autocomplete="current-password">
+                  </div>
+                  <div class="sb-auth-actions">
+                    <button type="button" class="btn-pill-primary" id="btn-supabase-submit">Войти</button>
+                  </div>
+                </div>
+
+                <div class="sb-signed-box" id="supabase-signed-box" hidden>
+                  <div class="sb-user-row">
+                    <div class="sb-user-info">
+                      <span class="sb-user-email" id="supabase-user-email"></span>
+                      <span class="sb-last-sync" id="supabase-last-sync">Готово к синхронизации</span>
+                    </div>
+                    <span class="sb-live-pill" id="supabase-live-pill">Cloud Ready</span>
+                  </div>
+                  <div class="gdrive-actions">
+                    <button type="button" class="btn-pill-primary" id="btn-supabase-sync">Синхронизировать сейчас</button>
+                  </div>
+                  <div class="gdrive-auto-row">
+                    <div style="display: flex; flex-direction: column; gap: 2px;">
+                      <span class="setting-name">Мгновенная синхронизация</span>
+                      <span class="setting-hint">Автоматически синхронизирует изменения в реальном времени через Supabase Realtime</span>
+                    </div>
+                    <button type="button" class="effect-switch-btn active" id="btn-supabase-auto"><span class="thumb"></span></button>
+                  </div>
+                </div>
+
+                <div class="sb-feedback hidden" id="supabase-feedback"></div>
+              </div>
+            </div>
+
             <div class="setting-item" id="card-gdrive">
               <div class="setting-item-top" style="align-items: center; justify-content: space-between;">
                 <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
@@ -2912,6 +3166,21 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
                         <span class="setting-hint" data-i18n>Control Noctra in background: Ctrl+Shift+Space (Play/Pause), Ctrl+Shift+Left/Right (Prev/Next), Ctrl+Shift+Up/Down (+5s/-5s)</span>
                       </div>
                       <button type="button" class="effect-switch-btn" id="btn-global-shortcuts"><span class="thumb"></span></button>
+                    </div>
+                  </div>
+
+                  <div class="setting-item" id="setting-favorite-hotkey">
+                    <div class="setting-item-top" style="align-items: center;">
+                      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+                        <span class="setting-name"><span data-i18n>Favorite track hotkey</span> <span class="noctra-new-badge" data-new-ver="1.0.1">NEW</span></span>
+                        <span class="setting-hint" data-i18n>Add or remove the current track from Favorites without leaving games or fullscreen apps</span>
+                      </div>
+                      <div class="hotkey-recorder-wrap">
+                        <button type="button" class="hotkey-recorder-btn is-empty" id="btn-fav-shortcut-record" data-i18n>Not set</button>
+                        <button type="button" class="hotkey-clear-btn hidden" id="btn-fav-shortcut-clear" title="Clear hotkey" aria-label="Clear hotkey">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -5267,9 +5536,12 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
   <script src="shapes.js"></script>
   <script src="lyrics-rtl.js"></script>
   <script src="track-sort.js"></script>
-  <script src="app.js"></script>
   <script src="cloud-sync-core.js"></script>
+  <script src="app.js"></script>
   <script src="encore.js"></script>
+  <script src="level8.js"></script>
   <script src="profile.js"></script>
+  <script src="rewind.js"></script>
+  <script src="supabase-sync.js"></script>
 </body>
 </html>

@@ -594,6 +594,7 @@ function runGUI() {
                                    titleBarStyle: IS_MAC ? 'hiddenInset' : 'hidden',
                                    ...(IS_MAC ? { trafficLightPosition: { x: 14, y: 13 } } : {}),
                                    show: false,
+                                   alwaysOnTop: false,
                                    useContentSize: true,
                                    webPreferences: {
                                      preload: path.join(__dirname, 'preload.js'),
@@ -612,6 +613,7 @@ function runGUI() {
 
     mainWindow.once('ready-to-show', () => {
       if (!mainWindow || mainWindow.isDestroyed()) return;
+      if (!isMiniWindow) mainWindow.setAlwaysOnTop(false);
       mainWindow.show();
     });
 
@@ -1492,6 +1494,59 @@ function runGUI() {
         syncGlobalShortcuts();
       });
 
+      let favoriteShortcutAccel = String(readStartupConfig().favoriteShortcut || '').trim();
+      let registeredFavoriteShortcut = '';
+      let favoriteShortcutPaused = false;
+      function unregisterFavoriteShortcut() {
+        if (registeredFavoriteShortcut) {
+          try { globalShortcut.unregister(registeredFavoriteShortcut); } catch (_) {}
+          registeredFavoriteShortcut = '';
+        }
+      }
+      function syncFavoriteShortcut() {
+        unregisterFavoriteShortcut();
+        if (favoriteShortcutPaused || !favoriteShortcutAccel) return false;
+        try {
+          const ok = globalShortcut.register(favoriteShortcutAccel, () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('media-control', 'toggle-favorite');
+            }
+          });
+          if (ok) registeredFavoriteShortcut = favoriteShortcutAccel;
+          return ok;
+        } catch (_) {
+          return false;
+        }
+      }
+      ipcMain.handle('get-favorite-shortcut', () => ({
+        shortcut: favoriteShortcutAccel,
+        active: Boolean(registeredFavoriteShortcut)
+      }));
+      ipcMain.on('pause-favorite-shortcut', (e, paused) => {
+        favoriteShortcutPaused = !!paused;
+        syncFavoriteShortcut();
+      });
+      ipcMain.handle('set-favorite-shortcut', (e, rawAccel) => {
+        const nextAccel = String(rawAccel || '').trim();
+        const prevAccel = favoriteShortcutAccel;
+        favoriteShortcutPaused = false;
+        unregisterFavoriteShortcut();
+        if (!nextAccel) {
+          favoriteShortcutAccel = '';
+          writeStartupConfig({ favoriteShortcut: '' });
+          return { ok: true, shortcut: '', active: false };
+        }
+        favoriteShortcutAccel = nextAccel;
+        const ok = syncFavoriteShortcut();
+        if (!ok) {
+          favoriteShortcutAccel = prevAccel;
+          syncFavoriteShortcut();
+          return { ok: false, shortcut: prevAccel, active: Boolean(registeredFavoriteShortcut), error: 'Hotkey is already used by another app' };
+        }
+        writeStartupConfig({ favoriteShortcut: nextAccel });
+        return { ok: true, shortcut: nextAccel, active: true };
+      });
+
       const MEDIA_KEYS = { MediaPlayPause: 'toggle', MediaNextTrack: 'next', MediaPreviousTrack: 'prev', MediaStop: 'stop' };
       let mediaKeysWanted = true;
       let mediaKeysActive = false;
@@ -1518,8 +1573,8 @@ function runGUI() {
       }
       ipcMain.on('set-media-keys', (e, enabled) => { mediaKeysWanted = !!enabled; registerMediaKeys(); });
       ipcMain.on('media-keys-active', () => { if (!mediaKeysActive) { mediaKeysActive = true; registerMediaKeys(); } });
-      powerMonitor.on('resume', registerMediaKeys);
-      powerMonitor.on('unlock-screen', registerMediaKeys);
+      powerMonitor.on('resume', () => { registerMediaKeys(); syncFavoriteShortcut(); });
+      powerMonitor.on('unlock-screen', () => { registerMediaKeys(); syncFavoriteShortcut(); });
       app.on('will-quit', () => {
         try {
           globalShortcut.unregister('MediaPlayPause');
@@ -1557,14 +1612,16 @@ function runGUI() {
         for (const k of [...Object.keys(GLOBAL_SHORTCUTS), ...legacy]) {
           try { globalShortcut.unregister(k); } catch (e) {}
         }
-        if (!globalShortcutsEnabled) return;
-        for (const [accel, action] of Object.entries(GLOBAL_SHORTCUTS)) {
-          try {
-            globalShortcut.register(accel, () => {
-              if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('media-control', action);
-            });
-          } catch (e) {}
+        if (globalShortcutsEnabled) {
+          for (const [accel, action] of Object.entries(GLOBAL_SHORTCUTS)) {
+            try {
+              globalShortcut.register(accel, () => {
+                if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('media-control', action);
+              });
+            } catch (e) {}
+          }
         }
+        syncFavoriteShortcut();
       }
 
       let preMiniLyricsH = null;
@@ -2074,7 +2131,13 @@ function runGUI() {
         if (!safeStorage.isEncryptionAvailable()) {
           throw new Error('Secure storage is unavailable on this system');
         }
-        return JSON.parse(safeStorage.decryptString(fs.readFileSync(GOOGLE_OAUTH_FILE)));
+        try {
+          return JSON.parse(safeStorage.decryptString(fs.readFileSync(GOOGLE_OAUTH_FILE)));
+        } catch (err) {
+          // If DPAPI key changed or file got truncated, don't permanently brick Google Drive UI
+          try { fs.unlinkSync(GOOGLE_OAUTH_FILE); } catch (_) {}
+          return null;
+        }
       }
 
       function writeGoogleOAuthData(data) {
@@ -2195,17 +2258,32 @@ function runGUI() {
             redirectUri,
             codeVerifier
           });
-          if (!tokens.refresh_token) {
-            throw new Error('Google did not provide a refresh token. Revoke Noctra access in your Google account and try again.');
-          }
           let previous = {};
           try { previous = readGoogleOAuthData() || {}; } catch (_) {}
+          const finalRefreshToken = tokens.refresh_token || previous.refreshToken || '';
+          if (!finalRefreshToken) {
+            throw new Error('Google did not provide a refresh token. Revoke Noctra access in your Google account and try again.');
+          }
+          let userEmail = previous.email || '';
+          try {
+            const aboutRes = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)', {
+              headers: { Authorization: `Bearer ${tokens.access_token}` },
+              signal: AbortSignal.timeout(8000)
+            });
+            if (aboutRes.ok) {
+              const aboutJson = await aboutRes.json();
+              if (aboutJson && aboutJson.user && aboutJson.user.emailAddress) {
+                userEmail = String(aboutJson.user.emailAddress);
+              }
+            }
+          } catch (_) {}
           writeGoogleOAuthData({
             ...previous,
             accessToken: tokens.access_token,
-            refreshToken: tokens.refresh_token,
+            refreshToken: finalRefreshToken,
             expiresAt: Date.now() + (Number(tokens.expires_in) || 3600) * 1000,
             scope: tokens.scope || (options.scopes || DRIVE_SCOPES).join(' '),
+            email: userEmail,
             driveConnectedAt: Date.now()
           });
         } finally {
@@ -2443,6 +2521,7 @@ function runGUI() {
         return {
           success: true,
           connected,
+          email: (auth && auth.email) ? auth.email : '',
           lastBackupAt: auth && auth.lastBackupAt ? auth.lastBackupAt : 0,
           lastBackupModifiedTime: auth && auth.lastBackupModifiedTime ? auth.lastBackupModifiedTime : '',
           lastBackupSize: auth && auth.lastBackupSize ? auth.lastBackupSize : 0,
@@ -2483,7 +2562,15 @@ function runGUI() {
         try {
           let auth = null;
           try { auth = readGoogleOAuthData(); } catch (_) {}
-          if (!driveScopeGranted(auth)) {
+          let needsInteractiveLogin = !driveScopeGranted(auth);
+          if (!needsInteractiveLogin) {
+            try {
+              await getGoogleAccessToken({ requiredScope: DRIVE_SCOPE });
+            } catch (_) {
+              needsInteractiveLogin = true;
+            }
+          }
+          if (needsInteractiveLogin) {
             await startGoogleOAuthLogin({ scopes: DRIVE_SCOPES });
           }
           return getDriveStatus();
@@ -2568,6 +2655,39 @@ function runGUI() {
           return { success: false, error: err && err.message ? err.message : 'Google Drive restore failed' };
         }
       });
+
+      function loadBundledSupabaseConfig() {
+        let url = String(process.env.NOCTRA_SUPABASE_URL || '').trim();
+        let anonKey = String(process.env.NOCTRA_SUPABASE_ANON_KEY || '').trim();
+        if (!url || !anonKey) {
+          try {
+            const cfgPath = path.join(__dirname, 'supabase-config.json');
+            if (fs.existsSync(cfgPath)) {
+              const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) || {};
+              if (raw.encoded && typeof raw.encoded === 'string') {
+                // De-obfuscate bundled build-time public client config (RLS enforces security server-side)
+                const mask = Buffer.from('noctra-cloud-v1-mask', 'utf8');
+                const buf = Buffer.from(raw.encoded, 'base64');
+                const out = Buffer.alloc(buf.length);
+                for (let i = 0; i < buf.length; i++) out[i] = buf[i] ^ mask[i % mask.length];
+                const decoded = JSON.parse(out.toString('utf8'));
+                url = url || String(decoded.url || '').trim();
+                anonKey = anonKey || String(decoded.anonKey || '').trim();
+              } else {
+                url = url || String(raw.url || '').trim();
+                anonKey = anonKey || String(raw.anonKey || '').trim();
+              }
+            }
+          } catch (_) {}
+        }
+        return {
+          url: url.replace(/\/+$/, ''),
+          anonKey,
+          bundled: Boolean(url && anonKey)
+        };
+      }
+
+      ipcMain.handle('supabase-default-config', async () => loadBundledSupabaseConfig());
 
       ipcMain.handle('google-auth-status', async () => {
         const hasCookies = hasValidYtCookiesFile();

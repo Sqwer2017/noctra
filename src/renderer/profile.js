@@ -1757,12 +1757,12 @@
             <div class="rp-avatar-wrap">
               <div class="rp-avatar-ring"></div>
               <div class="rp-avatar-ring-inner"></div>
-              <div class="rp-avatar">
+              <div class="rp-avatar${rp.rank.tier >= 8 && localStorage.getItem('noctra_lvl8_aura') === '1' ? ' has-lvl8-aura' : ''}">
                 ${avatar
                   ? `<img src="${escapeHtml(avatar)}" alt="" draggable="false" onerror="this.style.display='none'">`
                   : `<span class="rp-avatar-initial">${escapeHtml(initialOf(nick))}</span>`}
               </div>
-              <div class="rp-rank-badge">
+              <div class="rp-rank-badge"${rp.rank.tier >= 8 ? ' data-rp-action="open-level8" style="cursor:pointer;" title="Вознесение LVL 8"' : ''}>
                 <img src="${rankIcon(rp.rank)}" alt="" draggable="false" onerror="this.style.display='none'">
               </div>
             </div>
@@ -1770,6 +1770,7 @@
               <div class="rp-name-row">
                 <h2 class="rp-nick">${escapeHtml(nick)}</h2>
                 <span class="rp-verified" title="Noctra">${ICONS.check}</span>
+                ${rp.rank.tier >= 8 && localStorage.getItem('noctra_lvl8_title') !== '0' ? `<span class="rp-lvl8-title-pill" data-rp-action="open-level8" style="cursor:pointer;">✦ АБСОЛЮТ • LVL 8</span>` : ''}
               </div>
               <p class="rp-handle">${escapeHtml(handle)}</p>
               ${bio ? `<p class="rp-bio">${escapeHtml(bio)}</p>` : ''}
@@ -1951,6 +1952,10 @@
       <div class="rp-card rp-level-card rp-corners">
         <div class="rp-card-head">
           <p class="rp-eyebrow">${ICONS.shield} ${escapeHtml(t('level.label'))} ${rp.rank.tier}</p>
+          <button type="button" class="rp-lvl8-replay-btn" data-rp-action="open-level8" title="${rp.rank.tier >= 8 ? 'Повторить анимацию 8 уровня' : 'Предпросмотр анимации 8 уровня (7000 XP)'}">
+            <span>${rp.rank.tier >= 8 ? '✦ Вознесение LVL 8' : '✦ Превью LVL 8'}</span>
+            <span class="noctra-new-badge" data-new-ver="1.0.1">NEW</span>
+          </button>
         </div>
         <div class="rp-level-top">
           <div class="rp-crest">
@@ -2210,6 +2215,21 @@
     }
     if (levelBottom) {
       levelBottom.textContent = `${formatNumber(rp.xpIntoRank)} / ${formatNumber(rp.xpForRank)} XP`;
+    }
+
+    // Automatically celebrate reaching Level 8 (7000 XP) once!
+    if (p.totalXP >= 7000 && !p.level8Celebrated) {
+      p.level8Celebrated = true;
+      saveNow();
+      if (isProfileActive()) {
+        renderHero();
+        renderLevel();
+      }
+      if (window.NoctraLevel8 && typeof window.NoctraLevel8.open === 'function') {
+        setTimeout(() => {
+          try { window.NoctraLevel8.open({ simulateXp: true }); } catch (_) {}
+        }, 450);
+      }
     }
   }
 
@@ -3268,6 +3288,13 @@
       return;
     }
 
+    if (action === 'open-level8') {
+      if (window.NoctraLevel8 && typeof window.NoctraLevel8.open === 'function') {
+        window.NoctraLevel8.open({ simulateXp: progression().totalXP < 7000 });
+      }
+      return;
+    }
+
     if (action === 'close-modal') {
       closeModal();
     }
@@ -3461,11 +3488,20 @@
         return true;
       },
       refresh: () => {
+        store = loadStore();
         readProfile();
         lastProfileSignature = profileSignature();
-        renderAll();
+        refreshNavAvatar();
+        if (isProfileActive()) renderAll();
       },
     };
+
+    window.addEventListener('noctra:level8-rewards', () => {
+      if (isProfileActive()) renderHero();
+    });
+    window.addEventListener('muriel:account-imported', () => {
+      try { window.RiffProfile.refresh(); } catch (_) {}
+    });
   }
 
   // A stub so switchView can safely call onShow before the bridge is ready.
