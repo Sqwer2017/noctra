@@ -39,7 +39,7 @@ export const RELEASES_URL = 'https://github.com/Sqwer2017/noctra/releases'
 export const ISSUES_URL = 'https://github.com/Sqwer2017/noctra/issues'
 export const ANDROID_RELEASES_URL = 'https://github.com/Sqwer2017/noctra-android/releases'
 export const ANDROID_APK_URL =
-  'https://github.com/Sqwer2017/noctra-android/releases/download/v1.1.2/Noctra-1.1.2.apk'
+  'https://github.com/Sqwer2017/noctra-android/releases/download/v1.2.0/Noctra-1.2.0.apk'
 export const SOURCE_URL_RU = 'https://github.com/Sqwer2017/noctra/blob/main/README.ru.md#-сборка-из-исходников'
 export const SOURCE_URL_EN = 'https://github.com/Sqwer2017/noctra/blob/main/README.md'
 export const SOURCE_URL = SOURCE_URL_RU

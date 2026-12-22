@@ -13,9 +13,9 @@ const ReleasesContext = createContext(null)
 const RELEASE_CACHE = 'noctra:latest-release'
 const DOWNLOADS_KEY = 'noctra:downloads'
 const FALLBACK_RELEASE = {
-  tag: 'v1.1.2',
-  exeUrl: 'https://github.com/Sqwer2017/noctra/releases/download/v1.1.2/noctra-1.1.2-win-x64.exe',
-  zipUrl: 'https://github.com/Sqwer2017/noctra/releases/download/v1.1.2/noctra-1.1.2-win-x64.zip',
+  tag: 'v1.2.0',
+  exeUrl: 'https://github.com/Sqwer2017/noctra/releases/download/v1.2.0/noctra-1.2.0-win-x64.exe',
+  zipUrl: 'https://github.com/Sqwer2017/noctra/releases/download/v1.2.0/noctra-1.2.0-win-x64.zip',
   size: null,
   zipSize: null,
   publishedAt: null,
